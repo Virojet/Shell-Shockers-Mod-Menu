@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shell Shockers Mod Menu
 // @namespace    https://github.com/Virojet
-// @version      1.7.1
+// @version      1.8.0
 // @description  One menu for your Shell Shockers mods. Add any userscript, switch themes and turn mods on or off without reloading.
 // @author       Virojet
 // @license      MIT
@@ -84,9 +84,10 @@
    Export saves all of it in one file to give someone else: the scripts the menu runs, with their code, and a link to
    install each mod Tampermonkey runs. Add script takes that file back and lists what's in it before adding anything.
 
-   Mods it knows when Tampermonkey runs them: the Cherry Blossom, Blossom V4 and Fuji Dusk themes (switched by turning their
-   stylesheets off and hiding what they add) and Better HUD (listed, with a shortcut to its MODS tab; its game
-   patches load with the page, so it can't be switched off live).
+   Mods it knows when Tampermonkey runs them: the Cherry Blossom, Blossom V4 and Fuji Dusk themes, and from Greasy Fork the
+   NSC Clan, CatRolution's, ThatOneGuySS', Gaming and Ice themes (switched by turning their stylesheets off and hiding
+   what they add), and Better HUD (listed, with a shortcut to its MODS tab; its game patches load with the page, so it
+   can't be switched off live).
 
    A script can also add itself, with its own on/off code. Run your mod as usual, then:
      (window.ssModMenuQueue = window.ssModMenuQueue || []).push({
@@ -104,7 +105,7 @@
   "use strict";
   if (window.ssModMenu) return;
 
-  const VERSION = "1.7.1";
+  const VERSION = "1.8.0";
   // Saved before anything can wrap it: the menu's own record of page changes uses it.
   const NativeMO = window.MutationObserver;
   const STORE = "ssmm.v1";
@@ -114,6 +115,28 @@
   // toggles like a tab, the menu opens and closes like a popup, an added script confirms, and a removal or a refusal
   // resets. One asked for before the game has loaded it logs an error, so it's skipped.
   const sound = name => { try { const b = window.BAWK; if (b?.sounds?.[name]) b.play(name); } catch { /* not ready yet */ } };
+
+  /* ---- document.head.innerHTML += ---- */
+  // Several themes made from the community's theme template add their stylesheet with
+  // document.head.innerHTML += "<style>…</style>". That parses all of <head> again: every stylesheet already there,
+  // Better HUD's and other mods' included, is replaced by a copy its mod no longer holds, so the mod's later changes
+  // to it (a setting, a theme switch) stop showing, and the menu can't switch the theme off cleanly. When the new
+  // markup is the old markup with more after it, only the addition goes in, and what was there stays as it was.
+  // Applies to <head> and <body>, whoever's code does it, whether the menu or Tampermonkey runs it.
+  (() => {
+    const d = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+    if (!d?.set || !d.get || !d.configurable) return;
+    const { get, set } = d, add = Element.prototype.insertAdjacentHTML;
+    const appendOnly = function innerHTML(v) {
+      if ((this === document.head || this === document.body) && typeof v === "string" && this.firstChild) {
+        const now = get.call(this);
+        if (v.length > now.length && v.startsWith(now)) return add.call(this, "beforeend", v.slice(now.length));
+      }
+      return set.call(this, v);
+    };
+    Object.defineProperty(appendOnly, "name", { value: "set innerHTML" });
+    Object.defineProperty(Element.prototype, "innerHTML", { ...d, set: appendOnly });
+  })();
 
   /* ---- Saved choices ---- */
   let state;
@@ -263,10 +286,15 @@
   };
   const LIST = "ssmm.scripts";
   const codeKey = k => "ssmm.code." + k, libKey = k => "ssmm.lib." + k, resKey = k => "ssmm.res." + k, valKey = k => "ssmm.val." + k;
+  // The files scripts @require are kept once each, whichever scripts use them, under their SHA-256 (s.req lists them, in
+  // order). Scripts built on the same template bring the same few hundred KB of libraries, and a copy for each one used
+  // to fill the menu's share of localStorage, so the later ones started from IndexedDB, too late for the game.
+  // A script saved before 1.8.0 has no s.req and keeps its own copy under libKey until it's saved again.
+  const reqKey = h => "ssmm.req." + h, PART_RE = /^[0-9a-f]{32}$/;
   let scripts = [];
   try {
     const a = JSON.parse(store.get(LIST));
-    if (Array.isArray(a)) scripts = a.filter(s => s && typeof s.key === "string" && typeof s.name === "string");
+    if (Array.isArray(a)) scripts = a.filter(s => s && typeof s.key === "string" && typeof s.name === "string" && (s.req == null || (Array.isArray(s.req) && s.req.every(h => PART_RE.test(h)))));
   } catch { /* nothing saved yet */ }
   const saveScripts = () => store.set(LIST, JSON.stringify(scripts));
 
@@ -317,10 +345,12 @@
   const files = {
     // undefined: kept in IndexedDB, not read back yet.
     get: k => shelved.has(k) ? (shelf ? shelf.get(k) ?? null : undefined) : store.get(k),
-    ready: key => !!shelf || ![codeKey, libKey, resKey].some(f => shelved.has(f(key))),
+    ready: s => !!shelf || (![codeKey, libKey, resKey].some(f => shelved.has(f(s.key))) && !(s.req || []).some(h => shelved.has(reqKey(h)))),
     // Save all of a script's parts together. IndexedDB changes share one transaction, and localStorage changes
     // have an undo copy until it commits, so a refused write cannot leave half of an edit saved.
-    async write(key, code, lib, res, early, list) {
+    // parts: the @require files it lists (s.req), each { id, text }, text only for one that may not be saved yet.
+    // Shared files no script in list uses any more are deleted in the same write.
+    async write(key, code, parts, res, early, list) {
       await shelfRead;
       let conn = null;
       try { conn = await openDb(); } catch { /* small scripts can still use localStorage */ }
@@ -356,28 +386,49 @@
         next.delete(k);
         cache.delete(k);
       };
-      // Later-starting scripts move out first when document-start scripts or the saved lists need room.
-      const late = skip => new Set(list.filter(s => s.runAt !== "document-start" && s.key !== skip).flatMap(s => [codeKey, libKey, resKey].map(f => f(s.key))));
+      // Later-starting scripts move out first when document-start scripts or the saved lists need room. A shared file
+      // counts as later-starting only when no document-start script uses it.
+      const late = skip => {
+        const others = list.filter(s => s.key !== skip), first = new Set(others.filter(s => s.runAt === "document-start").flatMap(s => s.req || []));
+        if (skip != null && early) for (const p of parts || []) first.add(p.id);
+        return new Set(others.filter(s => s.runAt !== "document-start").flatMap(s => [codeKey, libKey, resKey].map(f => f(s.key)).concat((s.req || []).filter(h => !first.has(h)).map(reqKey))));
+      };
       const biggest = only => {
         let big = "", n = -1;
         for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i), l = /^ssmm\.(code|lib|res)\./.test(k) && !next.has(k) && (!only || only.has(k)) ? (store.get(k) || "").length : -1;
+          const k = localStorage.key(i), l = /^ssmm\.(code|lib|res|req)\./.test(k) && !next.has(k) && (!only || only.has(k)) ? (store.get(k) || "").length : -1;
           if (l > n) [big, n] = [k, l];
         }
         if (!big) return false;
         shelve(big, store.get(big));
         return true;
       };
+      const place = (k, v) => {
+        const fits = () => lsSize(k) + k.length + v.length <= ROOM;
+        if (early) while (!fits() && biggest(late(key))) { /* move another later-starting part */ }
+        let local = false;
+        if (fits()) { try { set(k, v); local = true; } catch { /* full: use IndexedDB */ } }
+        if (local) unshelve(k);
+        else shelve(k, v);
+      };
       try {
-        for (const [k, v] of [[codeKey(key), code], [libKey(key), lib], [resKey(key), res]]) {
+        // Its own copy from before 1.8.0 goes: the shared files replace it.
+        del(libKey(key));
+        unshelve(libKey(key));
+        for (const [k, v] of [[codeKey(key), code], [resKey(key), res]]) {
           if (v == null) { del(k); unshelve(k); continue; }
-          const fits = () => lsSize(k) + k.length + v.length <= ROOM;
-          if (early) while (!fits() && biggest(late(key))) { /* move another later-starting part */ }
-          let local = false;
-          if (fits()) { try { set(k, v); local = true; } catch { /* full: use IndexedDB */ } }
-          if (local) unshelve(k);
-          else shelve(k, v);
+          place(k, v);
         }
+        for (const p of parts || []) {
+          const k = reqKey(p.id);
+          if (store.get(k) != null || next.has(k)) continue; // kept already, for this script or another
+          if (typeof p.text !== "string") throw new Error("a file it needs is missing");
+          place(k, p.text);
+        }
+        const used = new Set(list.flatMap(s => s.req || []).map(reqKey)), unused = [];
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("ssmm.req.") && !used.has(k)) unused.push(k); }
+        for (const k of unused) del(k);
+        for (const k of [...next]) if (k.startsWith("ssmm.req.") && !used.has(k)) unshelve(k);
         for (;;) {
           try {
             set(SHELVED, JSON.stringify([...next]));
@@ -400,6 +451,27 @@
         throw err;
       }
     },
+  };
+  // The @require files a script runs with, in order: the shared copies, or its own from before 1.8.0. null when one
+  // of the shared ones is gone.
+  const libOf = s => {
+    if (!Array.isArray(s.req)) return files.get(libKey(s.key)) || "";
+    let text = "";
+    for (const h of s.req) {
+      const t = files.get(reqKey(h));
+      if (typeof t !== "string") return null;
+      text += t;
+    }
+    return text;
+  };
+  // A shared file's name: the first half of its SHA-256, so one script can't pass its own code off as another's file.
+  // Without crypto.subtle (a page that isn't https) every file gets a name of its own and nothing is shared.
+  const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+  const partOf = async text => {
+    let id;
+    try { id = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))).slice(0, 32); }
+    catch { id = hex(crypto.getRandomValues(new Uint8Array(16))); }
+    return { id, text };
   };
   // Saves and removals cannot overtake one another while IndexedDB is committing.
   let writes = Promise.resolve(), removal = 0;
@@ -643,6 +715,8 @@
       this.watchers = new Map();
       this.hooks = false;
       this.stuck = false;       // something couldn't be put back
+      this.gameError = "";      // the first error its code threw from inside the game's own code
+      this.startError = "";     // the error it stopped on while starting, if it did
     }
     owns(node) {
       for (let n = node; n; n = n.parentNode || n.host) if (this.added.has(n)) return true;
@@ -721,6 +795,9 @@
           if (!now) { if (!cur && was) Object.defineProperty(obj, key, was); continue; } // it deleted something
           if (!cur) continue;
           const trap = "get" in now || "set" in now;
+          // A function of its own on window, from a script that changed the game's code as it loaded: the changed code
+          // calls it by name (scripts made from the StateFarm template do this), so it stays until a reload.
+          if (!was && !trap && this.hooks && obj === window && typeof cur.value === "function") { this.stuck = true; continue; }
           if (!was && !trap) { if (!("get" in cur)) delete obj[key]; continue; }   // a global of its own
           if (!sameDesc(cur, now)) { this.stuck = true; continue; }                 // replaced again since
           if (was) { Object.defineProperty(obj, key, was); continue; }
@@ -1013,14 +1090,15 @@
     m.warn = m.note = "";
     m.reload = false;
     if (!runsHere(s)) { m.note = "It isn't set to run on this site."; return; }
-    if ((document.readyState === "loading" && s.runAt !== "document-start") || !files.ready(s.key)) { pendingStart.add(m); return; }
-    const code = files.get(codeKey(s.key));
+    if ((document.readyState === "loading" && s.runAt !== "document-start") || !files.ready(s)) { pendingStart.add(m); return; }
+    const code = files.get(codeKey(s.key)), lib = libOf(s);
     if (code == null) throw new Error("its code is missing. Remove it and add it again");
+    if (lib == null) throw new Error("a file it @requires is missing. Remove it and add it again");
     patchPage();
     const run = new Run(m);
     let fn;
     try {
-      fn = new Function(...API_NAMES, `${files.get(libKey(s.key)) || ""}\n${code}\n//# sourceURL=mm-script:/${run.n}/${slug(s.name)}.user.js`);
+      fn = new Function(...API_NAMES, `${lib}\n${code}\n//# sourceURL=mm-script:/${run.n}/${slug(s.name)}.user.js`);
     } catch (err) {
       throw new Error(`its code has an error: ${err.message}`);
     }
@@ -1035,7 +1113,8 @@
     try {
       within(run, fn, window, API_NAMES.map(k => api[k]));
     } catch (err) {
-      m.warn = `It hit an error while starting: ${(err && err.message) || err}`;
+      run.startError = String((err && err.message) || err).slice(0, 160);
+      m.warn = `It hit an error while starting: ${run.startError}`;
       console.error("[Mod Menu]", s.name, err);
     }
     run.booting = false;
@@ -1059,6 +1138,38 @@
     m.reload = run.hooks || run.stuck;
     m.note = m.reload ? "Some of its changes stay until you reload." : "";
   }
+  // An error a script's code throws from inside the game's own code: the usual sign of a script that hooks the game as
+  // it loads and no longer fits the game (it looks for code the game doesn't have any more). The card says so, and if
+  // the game hasn't started a while after the page loaded, a notice names the script, since the game's own screen
+  // then never appears to say anything. Errors a script's own timers throw (polling for something not there yet) stay
+  // in the console, as in Tampermonkey.
+  function scriptError(e) {
+    const err = e.type === "unhandledrejection" ? e.reason : e.error, st = String(err?.stack || "");
+    const n = RUN_URL.exec((/mm-script:\/\d+\//.exec(st) || [""])[0]), run = n && runs.get(+n[1]);
+    if (!run || run.gameError || !st.includes(location.origin + "/")) return;
+    run.gameError = String(err?.message || err || "an error").slice(0, 160);
+    const m = run.m;
+    if (!m.warn) m.warn = `It hit an error inside the game's code (${run.gameError}). If the game misbehaves, turn it off and reload.`;
+    paint();
+  }
+  window.addEventListener("error", scriptError, true);
+  window.addEventListener("unhandledrejection", scriptError, true);
+  window.addEventListener("load", () => setTimeout(() => {
+    if (window.vueApp && window.extern) return;
+    // First the scripts whose error came through the game's code; failing that, the ones that changed the game's
+    // loading and then broke off while starting (the game's code may call what they never got to set up).
+    let blame = [...mods.values()].filter(m => m.run?.on && m.run.gameError);
+    if (!blame.length) blame = [...mods.values()].filter(m => m.run?.on && m.run.hooks && m.run.startError);
+    if (!blame.length) return;
+    for (const m of blame) {
+      m.warn = m.run.gameError ? `The game didn't start: this script hit an error inside the game's code as it loaded (${m.run.gameError}). Turn it off, then reload.`
+        : `The game didn't start: this script changes the game as it loads, and it hit an error while starting (${m.run.startError}). Turn it off, then reload.`;
+      m.reload = true;
+    }
+    paint();
+    const names = blame.map(m => m.name).join(", ");
+    toast(`The game didn't start. ${names} hit an error as the game loaded. Press ${keyLabel(state.key)} to open the Mod Menu, turn ${blame.length > 1 ? "them" : "it"} off and reload.`, 20000);
+  }, 45000), { once: true });
   function runPending(atLoad) {
     for (const m of [...pendingStart]) {
       pendingStart.delete(m);
@@ -1153,12 +1264,18 @@
     await shelfRead;
     // An edit that leaves the @require and @resource lines as they were keeps the files already downloaded.
     const was = keep && parseMeta(files.get(codeKey(key)) || "").meta, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    let lib = "";
-    if (given?.lib) lib = given.lib;
-    else if (was && same(was.require, meta.require)) lib = files.get(libKey(key)) || "";
-    else for (const u of meta.require) {
-      try { lib += (await download(u)) + "\n;\n"; } catch (err) { throw new Error(`Couldn't download ${fileName(u)}, a file it needs. ${err.message}`); }
+    // Its @require files, each one shared with the other scripts that use the same file. One from a file of mods
+    // brings them as one piece.
+    let parts = [];
+    if (given?.lib) parts = [await partOf(given.lib)];
+    else if (was && same(was.require, meta.require)) {
+      if (Array.isArray(keep.req)) parts = keep.req.map(id => ({ id, text: files.get(reqKey(id)) }));
+      else if (files.get(libKey(key))) parts = [await partOf(files.get(libKey(key)))];
+    } else for (const u of meta.require) {
+      try { parts.push(await partOf((await download(u)) + "\n;\n")); } catch (err) { throw new Error(`Couldn't download ${fileName(u)}, a file it needs. ${err.message}`); }
     }
+    if (parts.some(p => typeof p.text !== "string")) throw new Error("A file it needs is missing. Remove it and add it again.");
+    const lib = parts.map(p => p.text).join("");
     let res = {};
     if (given && Object.keys(given.res).length) res = { ...given.res };
     else if (was && same(was.resource, meta.resource)) { try { res = JSON.parse(files.get(resKey(key))) || {}; } catch { /* none */ } }
@@ -1175,7 +1292,8 @@
     const s = {
       key, name, namespace: meta.namespace, version: meta.version.slice(0, 24), description: meta.description.slice(0, 300), author: meta.author,
       runAt: meta["run-at"] || "document-idle", match: meta.match, include: meta.include, exclude: meta.exclude, excludeMatch: meta["exclude-match"],
-      grant: meta.grant, group: keep ? keep.group : given?.group || (/theme/i.test(name) ? "theme" : "mod"), from, meta: block.slice(0, 6000),
+      grant: meta.grant, group: keep ? keep.group : given?.group || (/theme|wallpaper/i.test(name) ? "theme" : "mod"), from, meta: block.slice(0, 6000),
+      req: parts.map(p => p.id),
     };
     const id = "us." + key, old = mods.get(id);
     const wasRemoved = () => (removedAt.get(id) || 0) > since;
@@ -1185,7 +1303,7 @@
     const at = scripts.findIndex(x => x.key === key);
     list.splice(at < 0 ? list.length : at, 0, s);
     try {
-      await files.write(key, code, lib || null, Object.keys(res).length ? JSON.stringify(res) : null, s.runAt === "document-start", list);
+      await files.write(key, code, parts, Object.keys(res).length ? JSON.stringify(res) : null, s.runAt === "document-start", list);
     } catch (err) {
       console.warn("[Mod Menu] Couldn't save", name, err);
       if (old && !wasRemoved()) sync();
@@ -1312,6 +1430,50 @@
     },
   ];
 
+  // Popular themes from Greasy Fork, by other authors, that don't know about the menu either. Their stylesheets have
+  // no id, so each is found by a line only its own stylesheet has (or its id, for NSC). Off: every stylesheet of it
+  // gets media="not all", and what else it puts on the page is hidden through a class on <html> (pageCss). Their
+  // timers keep running: the menu can't stop code Tampermonkey runs. A stylesheet one adds later is switched off too.
+  const GF = "https://update.greasyfork.org/scripts/";
+  const foreign = [
+    { id: "nsc-clan", name: "NSC Clan Theme", sheet: "ss-nsc-special-style", hide: "#nsc-special-particles",
+      description: "Purple and black neon menus, with NSC, GOD and PRO falling down the screen. By Greasyfork1293.",
+      url: GF + "599871/%F0%9F%94%A5%20NSC%20Clan%20Theme%20%F0%9F%94%A5.user.js" },
+    { id: "catrolution", name: "CatRolution's Theme", marks: ["--ss-yolk: #ff6700", "Hide Spectator Messages"],
+      description: "Orange and white menus. It also hides the chat, kill feed, kill streaks and server info. By CatRolution.",
+      url: GF + "599478/Shell%20Shockers%20%7C%20CatRolution%27s%20Theme%21.user.js" },
+    { id: "thatoneguyss", name: "ThatOneGuySS' Shell Shockers Theme", marks: ["1KA67a5GEuSDv6S3MvPGVTjFIp3ATo_HH"],
+      description: "Its own colours and pictures for the menus, tabs and readouts. By ThatOneGuySS.",
+      url: GF + "462581/ThatOneGuySS%27%20Shell%20Shockers%20Theme.user.js" },
+    { id: "gaming-theme", name: "Gaming Theme", marks: ["funny-cat-names-1.jpg"],
+      description: "Orange and yellow menus over a cat picture. By Mohamed.",
+      url: GF + "457225/gaming%20Theme%20%28Shellshockio%29.user.js" },
+    { id: "ice-theme", name: "Ice Theme", marks: ["#ice-crosshair"], hide: "canvas#snow",
+      description: "Icy blue menus with snow falling over the screen. By B R.",
+      url: GF + "563787/Shell%20Shockers%20Ice%20Theme%20%E2%9D%84%EF%B8%8F.user.js" },
+  ];
+  const nonMatch = new WeakSet(); // stylesheets already read that belong to none of them
+  const sheetsOf = f => {
+    const out = [];
+    for (const s of document.querySelectorAll("html > style, head > style, body > style")) {
+      if (nonMatch.has(s) || fromScript(s)) continue;
+      if (f.sheet ? s.id === f.sheet : f.marks.some(mk => s.textContent.includes(mk))) { out.push(s); continue; }
+      if (s.textContent && !foreign.some(g => g.sheet ? s.id === g.sheet : g.marks.some(mk => s.textContent.includes(mk)))) nonMatch.add(s);
+    }
+    return out;
+  };
+  for (const f of foreign) {
+    const off = "ssmm-off-" + f.id;
+    known.push({
+      find: () => sheetsOf(f),
+      def: {
+        id: f.id, name: f.name, group: "theme", description: f.description, url: f.url,
+        enable() { for (const s of sheetsOf(f)) s.removeAttribute("media"); root().classList.remove(off); },
+        disable() { for (const s of sheetsOf(f)) s.setAttribute("media", "not all"); root().classList.add(off); },
+      },
+    });
+  }
+
   // Where the published mods that Tampermonkey runs install from. Export puts these links in its file, because the menu
   // can't read those mods' code. A mod that adds itself to the menu can give its own (url).
   const RAW = "https://raw.githubusercontent.com/Virojet/";
@@ -1352,7 +1514,12 @@
   const watcher = new MutationObserver(scan);
   function scan() {
     for (const k of known) {
-      const mark = !k.found && byId(k.marker);
+      if (k.found) {
+        // One of the Greasy Fork themes that adds another stylesheet while it's off: that one goes off too.
+        if (k.find && mods.get(k.def.id)?.active === false) within(MENU, k.def.disable, k.def, []);
+        continue;
+      }
+      const mark = k.find ? k.find()[0] : byId(k.marker);
       if (mark && !fromScript(mark)) { k.found = true; register(k.def); }
     }
     // Only direct children are watched: the themes add their stylesheets to <html> or <head>, and their
@@ -2575,7 +2742,7 @@
       try { res = JSON.parse(files.get(resKey(s.key))) || {}; } catch { /* none */ }
       list.push({
         name: s.name, version: s.version, group: s.group, on: s.group === "theme" ? theme === id : state.on[id] !== false,
-        from: s.from || "", code, lib: files.get(libKey(s.key)) || "", res,
+        from: s.from || "", code, lib: libOf(s) || "", res,
       });
     }
     for (const m of mods.values()) {
@@ -2971,6 +3138,7 @@
   pageCss.id = "ssmm-page-style";
   pageCss.textContent = `
     html.ssmm-off-cherry-blossom #ss-sakura-petals, html.ssmm-off-fuji-dusk #fuji-dusk-controls { display: none !important; }
+    ${foreign.filter(f => f.hide).map(f => `html.ssmm-off-${f.id} ${f.hide}`).join(", ")} { display: none !important; }
     #ssmm-launch > i { pointer-events: none; }
   `;
   const start = () => {

@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.7.1-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.8.0-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -71,7 +71,7 @@ Scripts installed separately in Tampermonkey are edited in Tampermonkey; their c
 
 Click **Export** at the bottom of the menu. It saves one file, `shell-shockers-mods-<date>.json`, that you can send to someone else:
 - every script you added to the menu, with its whole code (your edits included), the files it needs, the link it came from, and whether it's on;
-- a link to each published mod that Tampermonkey runs for you (Better HUD, Gun Sounds, Stats Mod, Valorant Kill Sounds, Valorant Sensitivity, Cherry Blossom and Blossom V4), since the menu can't read their code. Mods with no public link are left out, and the message after Export names them.
+- a link to each published mod that Tampermonkey runs for you (Better HUD, Gun Sounds, Stats Mod, Valorant Kill Sounds, Valorant Sensitivity, Cherry Blossom, Blossom V4, and the Greasy Fork themes the menu [finds by itself](#mods-it-finds-by-itself)), since the menu can't read their code. Mods with no public link are left out, and the message after Export names them.
 
 Settings aren't in the file: whoever imports it starts with each mod's defaults.
 
@@ -95,7 +95,9 @@ Some changes can't be undone without a reload. When that happens, the card says 
 | The card says | Why |
 |---|---|
 | Parts of it start with the page. Reload to start them. | The script hooks into the game while the page loads, so turning it on later only starts part of it. |
-| Some of its changes stay until you reload. | Something it changed couldn't be put back live. |
+| Some of its changes stay until you reload. | Something it changed couldn't be put back live. A script that changed the game's code as it loaded keeps the functions that code calls, so the game doesn't break while it's off. |
+| It hit an error inside the game's code. | The script hooks the game and no longer fits this version of the game. If the game misbehaves, turn it off and reload. |
+| The game didn't start: this script hit an error… | Its error stopped the game from loading. Press the menu key, turn it off and reload. A notice says the same, since the game's own screen never appears. |
 
 Changes a script makes inside the game's own data, or saves in the game's storage, aren't tracked. Neither is a text, style or attribute change it makes right after a download finishes; that change stays until you reload.
 
@@ -104,7 +106,8 @@ Changes a script makes inside the game's own data, or saves in the game's storag
 They're saved in your browser's storage for the game site, not in Tampermonkey. So:
 - each game address (shellshock.io, algebra.best and so on) has its own list;
 - clearing the site's data removes them;
-- there is no fixed limit on the number of scripts. Code and downloaded files that exceed the menu's share of localStorage go into IndexedDB, which has a larger, browser-managed allowance. Available storage and disk space still apply.
+- there is no fixed limit on the number of scripts. Code and downloaded files that exceed the menu's share of localStorage go into IndexedDB, which has a larger, browser-managed allowance. Available storage and disk space still apply;
+- a file several scripts `@require` (the same library from the same template, for example) is kept once and shared. It's deleted when the last script that uses it is removed.
 
 Scripts set to start with the page get priority in localStorage so they can run immediately. A script kept in IndexedDB waits for its code to be read back; a script that must change the game as it loads may start too late. Its card says when that happens. Keep scripts that need guaranteed early startup in Tampermonkey.
 
@@ -135,6 +138,7 @@ Mods Tampermonkey runs show up here too:
 | **Fuji Dark** theme | Switches it on or off live. It adds itself to the menu (private theme, not published). |
 | **Gojo** theme | Switches it on or off live. It adds itself to the menu (private theme, not published). |
 | **[Better HUD](https://github.com/Virojet/Shell-Shockers-Better-Hud-Mod)** | Listed as always on. **Settings** jumps to Better HUD's MODS tab, where its own switches are. |
+| Themes from Greasy Fork: **[NSC Clan](https://greasyfork.org/scripts/599871)**, **[CatRolution's](https://greasyfork.org/scripts/599478)**, **[ThatOneGuySS'](https://greasyfork.org/scripts/462581)**, **[Gaming](https://greasyfork.org/scripts/457225)** and **[Ice](https://greasyfork.org/scripts/563787)** | Switches it on or off live, so it takes turns with your other themes. Off, its stylesheet is turned off and what it adds (NSC's falling text, Ice's snow) is hidden; its own timers keep running until you reload. |
 | Any mod that registers itself | Turned on or off live. See [For mod authors](#for-mod-authors). |
 
 **Themes:** pick one, or pick **Game default** for the normal look. The screen fades over to the new look, and the menu itself follows the theme you pick.
@@ -201,6 +205,14 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.8.0 — 2026-11-12
+- **Popular Greasy Fork themes show up and switch live:** NSC Clan, CatRolution's, ThatOneGuySS', Gaming and Ice, when Tampermonkey runs them. They take turns with your other themes, and Export links to them.
+- **Themes that rebuild the page's `<head>` no longer break other mods.** Themes made from the community template add their stylesheet with `document.head.innerHTML +=`, which replaced every stylesheet already there, Better HUD's included, with a copy that mod no longer controlled. The menu now adds only the new part, whether it or Tampermonkey runs the theme.
+- **Scripts sharing a library share one copy.** A file several scripts `@require` is kept once. Scripts built on the same template (each bringing about 370 KB of libraries) used to fill the menu's room after five or six, so the next ones started from IndexedDB, too late to change the game as it loaded. Scripts added with 1.7.1 keep their own copy until you save or update them.
+- **Turning off a script that changed the game's code** keeps the functions that code calls, so the game no longer throws errors while it's off. The card asks for a reload, as before.
+- **A script that breaks the game says so.** One that hits an error inside the game's code gets a warning on its card, and if the game then doesn't start, a notice names it and tells you to press the menu key and turn it off.
+- A script with "wallpaper" in its name goes in the Theme section too.
 
 ### 1.7.1 — 2026-11-01
 - **Fixed: picking a theme didn't change the look** when the same theme was both in Tampermonkey and added to the menu. The menu marked the added copy as on, but that copy found the theme already on the page and did nothing, so you saw the game's default look. The two now share one card, and picking it shows the theme.

@@ -150,6 +150,14 @@ Mods Tampermonkey runs show up here too:
 > [!NOTE]
 > **Why Better HUD has no switch when Tampermonkey runs it:** it changes the game while the page loads, so turning it off needs a reload. Use its MODS tab to turn its parts on or off. To get a switch, turn it off in Tampermonkey and add it to the menu instead. Turning it off then still leaves some of its changes until you reload.
 
+## More mods by Virojet
+
+| Mod | What it does |
+|---|---|
+| **[Smoke Logo](https://github.com/Virojet/Shell-Shockers-Smoke-Logo)** | Add your own logo to grenade and rocket smoke. |
+| **[Shellstrike Mod](https://github.com/Virojet/Shell-Shockers-Shellstrike-Mod)** | Shellstrike-themed smoke and effects. |
+| **[Crosshair Mod](https://github.com/Virojet/Shell-Shockers-Crosshair-Mod)** | Better HUD's crosshair editor on its own. It steps aside when Better HUD runs. |
+
 ## For mod authors
 
 Add your mod to the menu with a few lines. This works whether your script or the menu loads first:

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shell Shockers Mod Menu
 // @namespace    https://github.com/Virojet
-// @version      1.8.0
+// @version      1.8.1
 // @description  One menu for your Shell Shockers mods. Add any userscript, switch themes and turn mods on or off without reloading.
 // @author       Virojet
 // @license      MIT
@@ -105,7 +105,7 @@
   "use strict";
   if (window.ssModMenu) return;
 
-  const VERSION = "1.8.0";
+  const VERSION = "1.8.1";
   // Saved before anything can wrap it: the menu's own record of page changes uses it.
   const NativeMO = window.MutationObserver;
   const STORE = "ssmm.v1";
@@ -796,7 +796,7 @@
           if (!cur) continue;
           const trap = "get" in now || "set" in now;
           // A function of its own on window, from a script that changed the game's code as it loaded: the changed code
-          // calls it by name (scripts made from the StateFarm template do this), so it stays until a reload.
+          // calls it by name (scripts built on one widely copied community template do this), so it stays until a reload.
           if (!was && !trap && this.hooks && obj === window && typeof cur.value === "function") { this.stuck = true; continue; }
           if (!was && !trap) { if (!("get" in cur)) delete obj[key]; continue; }   // a global of its own
           if (!sameDesc(cur, now)) { this.stuck = true; continue; }                 // replaced again since
@@ -1485,6 +1485,9 @@
     "stats-mod": RAW + "Shell-Shockers-Stats-Mod/main/Shell-Shockers-Stats-Mod.user.js",
     "valorant-kill-sounds": RAW + "Shell-Shockers-Valorant-Kill-Sounds/main/Shell-Shockers-Valorant-Kill-Sounds.user.js",
     "valorant-sensitivity": RAW + "Shell-Shockers-Valorant-Sensitivity/main/Shell-Shockers-Valorant-Sensitivity.user.js",
+    "smoke-logo": RAW + "Shell-Shockers-Smoke-Logo/main/Shell-Shockers-Smoke-Logo.user.js",
+    "shellstrike": RAW + "Shell-Shockers-Shellstrike-Mod/main/Shell-Shockers-Shellstrike-Mod.user.js",
+    "crosshair-mod": RAW + "Shell-Shockers-Crosshair-Mod/main/Shell-Shockers-Crosshair-Mod.user.js",
   };
   const linkOf = m => m.url || (Object.hasOwn(LINKS, m.id) ? LINKS[m.id] : "");
 

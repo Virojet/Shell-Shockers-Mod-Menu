@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.8.1-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.9.0-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -33,6 +33,12 @@ Tampermonkey updates it by itself from this page when a new version is out.
 - click the **puzzle piece** button next to the settings gear on the home screen.
 
 To pick a different key, open the menu and click **Hotkey** at the bottom, then press the new key. Esc cancels. Keys the game already uses (like W or R) are refused, so the menu never steals a control.
+
+## Put your mods in order
+
+Drag a mod's card up or down the Mods list to move it (on a touch screen, drag it by the dots on its left). The other cards slide aside, the list scrolls when you hold a card near its top or bottom edge, and Esc puts the card back. With the keyboard, **Alt+Up** and **Alt+Down** move the card whose switch has focus.
+
+The order is saved. A mod you install later goes at the end. Only the list changes: when and how each mod runs stays the same.
 
 ## Add a script
 
@@ -213,6 +219,9 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.9.0 — 2026-11-19
+- **Put your mods in order:** drag a mod's card up or down the list (or move it with Alt+Up and Alt+Down). The order is saved, and new mods go at the end.
 
 ### 1.8.1 — 2026-11-13
 - **Export includes Smoke Logo, Shellstrike and Crosshair Mod:** the file now carries their install links, like the other Virojet mods. Before, an exported file left them out.

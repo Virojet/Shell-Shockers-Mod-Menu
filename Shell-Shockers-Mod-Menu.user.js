@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shell Shockers Mod Menu
 // @namespace    https://github.com/Virojet
-// @version      1.8.1
+// @version      1.9.0
 // @description  One menu for your Shell Shockers mods. Add any userscript, switch themes and turn mods on or off without reloading.
 // @author       Virojet
 // @license      MIT
@@ -105,7 +105,7 @@
   "use strict";
   if (window.ssModMenu) return;
 
-  const VERSION = "1.8.1";
+  const VERSION = "1.9.0";
   // Saved before anything can wrap it: the menu's own record of page changes uses it.
   const NativeMO = window.MutationObserver;
   const STORE = "ssmm.v1";
@@ -154,6 +154,10 @@
   /* ---- Registry ---- */
   const mods = new Map();
   const ID_RE = /^[a-z0-9][a-z0-9._-]{0,47}$/i;
+  // The order the Mods list is in, as the user dragged it: ids, first to last. A mod not in it goes after the rest, in
+  // the order it was found. Ids of mods that aren't here this visit keep their place for when they're back.
+  const ORDER_MAX = 200;
+  state.order = Array.isArray(state.order) ? [...new Set(state.order.filter(id => typeof id === "string" && ID_RE.test(id)))].slice(0, ORDER_MAX) : [];
   // A link to a .user.js file: the kind a script manager offers to install when it's opened.
   const installLink = u => typeof u === "string" && /^https:\/\/[^\s/?#]+\/\S*\.user\.js(?:[?#]\S*)?$/i.test(u) ? u : "";
   const SCRIPT = Symbol("script");
@@ -1352,6 +1356,7 @@
     delete state.on[id];
     if (state.theme === id) state.theme = twin ? twin.id : "none";
     state.seen = state.seen.filter(x => x !== id);
+    state.order = state.order.filter(x => x !== id);
     save();
     mods.delete(id);
     sync();
@@ -1864,7 +1869,7 @@
       align-items: center; row-gap: .2em; min-height: 4.1em; padding: .75em .875em;
       border: 1px solid var(--mm-edge); border-radius: .875em; background-color: var(--mm-glass); box-shadow: var(--mm-lip), var(--mm-shade);
       cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
-      transition: background-color .18s, border-color .18s, box-shadow .2s, transform .2s var(--mm-ease);
+      transition: background-color .18s, border-color .18s, box-shadow .2s, transform .2s var(--mm-ease), translate .22s var(--mm-ease);
     }
     .card:hover { background-color: var(--mm-glass-hi); box-shadow: var(--mm-lip), var(--mm-shade-hi); transform: translateY(-1px); }
     .card:active:not(:has(.btn:active)) { transform: scale(.99); transition-duration: .08s; }
@@ -1888,6 +1893,21 @@
     .themes .btns { justify-content: flex-start; margin: .5em 0 0; }
     .ctl { grid-area: ctl; display: flex; align-items: center; margin-left: .875em; }
     .cmds { grid-area: cmds; display: flex; flex-wrap: wrap; gap: .45em; margin-top: .5em; padding-top: .6em; border-top: 1px solid var(--mm-line); }
+    /* With two mods or more, each card can be dragged to another place in the list. The grip says so, and on a touch
+       screen it's where a finger takes the card (elsewhere a finger scrolls the list). */
+    .grip { display: none; }
+    .mods.sortable .card { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "grip name btns ctl" "grip desc btns ctl"; }
+    .mods.sortable .card.has-cmds { grid-template-areas: "grip name btns ctl" "grip desc btns ctl" "grip cmds cmds cmds"; }
+    .mods.sortable .grip {
+      grid-area: grip; display: block; align-self: center; width: .6em; height: 1em; margin: 0 .7em 0 -.15em; color: var(--mm-sub);
+      opacity: .45; cursor: grab; touch-action: none; transition: opacity .15s;
+    }
+    .mods.sortable .card:hover .grip, .mods .card.dragging .grip { opacity: .95; }
+    .grip svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+    .mods .card.dragging, .mods .card.dragging:active { z-index: 1; transform: scale(1.02); background-color: var(--mm-glass-hi); box-shadow: var(--mm-lip), var(--mm-shade-hi); }
+    .mods .card.dragging { transition: background-color .18s, border-color .18s, box-shadow .2s, transform .2s var(--mm-ease); }
+    .mods.settle .card { transition: none; }
+    .panel.sorting, .panel.sorting *, .panel.sorting .grip { cursor: grabbing; }
     input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 
     .switch, .radio { flex: none; position: relative; background-color: var(--mm-track); box-shadow: var(--mm-track-shade); }
@@ -2028,7 +2048,7 @@
   let addView, addBtn, checkBtn, codeBox, addMsg, goBtn, pickBtn, launcher, toastTimer = 0, closing = 0, listening = false;
   let editView, editTitle, editIntro, editBox, editMsg, saveBtn, discardBtn, editing = "", draft = null, discarding = 0;
   let packView, packIntro, packList, packMsg, packGo, packCancel, exportBtn, pack = null;
-  let adding = false, busy = false, checking = false, removing = null, inputs = 0, dragDepth = 0;
+  let adding = false, busy = false, checking = false, removing = null, inputs = 0, dragDepth = 0, drag = null, dropped = false;
   const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const calm = () => !!motion?.matches;
 
@@ -2178,6 +2198,7 @@
       back();
     });
     dialog.addEventListener("close", () => {
+      dragEnd(false);
       clearTimeout(closing);
       closing = 0;
       dialog.classList.remove("out");
@@ -2220,7 +2241,42 @@
       const d = e.target.closest?.(".desc");
       if (d) d.title = d.scrollHeight > d.clientHeight + 1 ? d.textContent : "";
     });
-    listEl.addEventListener("scroll", () => edges(), { passive: true });
+    // Dragging a mod to another place (see "Putting the mods in order").
+    modBox.addEventListener("pointerdown", dragDown);
+    shadow.addEventListener("pointermove", e => {
+      const d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      d.cy = e.clientY;
+      if (!d.live) {
+        if (Math.abs(d.cy - d.y0) < 6) return;
+        dragLive();
+      }
+      dragMove();
+    });
+    shadow.addEventListener("pointerdown", () => { dropped = false; }, true);
+    shadow.addEventListener("pointerup", e => {
+      if (drag && e.pointerId === drag.id) dragEnd(true, true);
+      else if (dropped) setTimeout(() => { dropped = false; });
+    });
+    shadow.addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.id) dragEnd(false); });
+    shadow.addEventListener("lostpointercapture", e => { if (drag?.live && e.pointerId === drag.id) dragEnd(false); });
+    shadow.addEventListener("click", e => {
+      if (!dropped) return;
+      dropped = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    modBox.addEventListener("keydown", e => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown") || drag) return;
+      const c = e.target.closest?.(".card");
+      if (!c || c.parentNode !== modBox) return;
+      e.preventDefault();
+      moveCard(c, e.key === "ArrowUp" ? -1 : 1);
+    });
+    listEl.addEventListener("scroll", () => {
+      edges();
+      if (drag?.live) dragMove();
+    }, { passive: true });
     new ResizeObserver(() => edges()).observe(listEl);
     packList.addEventListener("scroll", () => edges(packList), { passive: true });
     new ResizeObserver(() => edges(packList)).observe(packList);
@@ -2294,6 +2350,25 @@
     if (title) b.title = title;
     return b;
   };
+  // Six dots: the handle a mod's card is dragged by.
+  let gripModel = null;
+  const grip = () => {
+    if (!gripModel) {
+      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "0 0 6 10");
+      svg.setAttribute("aria-hidden", "true");
+      for (const [cx, cy] of [[1, 1], [5, 1], [1, 5], [5, 5], [1, 9], [5, 9]]) {
+        const dot = svg.appendChild(document.createElementNS(NS, "circle"));
+        dot.setAttribute("cx", cx);
+        dot.setAttribute("cy", cy);
+        dot.setAttribute("r", "1");
+      }
+      gripModel = el("span", "grip");
+      gripModel.title = "Drag to move it. Alt+Up and Alt+Down move it too.";
+      gripModel.appendChild(svg);
+    }
+    return gripModel.cloneNode(true);
+  };
   // Its own settings, or those of what an added script registered with the menu.
   const settingsOf = m => (typeof m.def?.openSettings === "function" && m.def) || (m.run?.on && m.run.defs.find(d => typeof d.openSettings === "function")) || null;
   const NONE = { id: "none", name: "Game default", version: "", description: "The game's own look, with no theme.", group: "theme" };
@@ -2307,6 +2382,10 @@
     if (!k || k.kind !== kind) {
       const c = el(m.alwaysOn ? "div" : "label", "card" + (m.alwaysOn ? " fixed" : ""));
       k = { el: c, kind, sig: {}, cmds: null, input: null };
+      if (!theme) {
+        c.dataset.mod = m.id;
+        c.appendChild(grip());
+      }
       k.name = c.appendChild(el("span", "name"));
       k.desc = c.appendChild(el("span", "desc"));
       k.btns = c.appendChild(el("span", "btns"));
@@ -2390,15 +2469,22 @@
     // A theme that is also added to the menu shows once, on the added copy's card.
     const all = [...mods.values()], themes = all.filter(m => m.group === "theme" && !carrierOf(m)), others = all.filter(m => m.group !== "theme");
     const chosen = cardOf(activeTheme())?.id || "none";
-    // Cards go in again only when the order changed: moving one would cut its switch's slide short.
+    // Mods in the order the user put them in.
+    const rank = new Map(state.order.map((id, i) => [id, i]));
+    others.sort((a, b) => (rank.get(a.id) ?? ORDER_MAX) - (rank.get(b.id) ?? ORDER_MAX));
+    // Cards go in again only when the order changed: moving one would cut its switch's slide short. A card being
+    // dragged when the list itself changes (a mod added or gone) goes back to its place first.
     const fill = (box, list) => {
       const nodes = list.map(([m, theme, on]) => (seen.add(m === NONE ? "" : m.id), card(m, theme, on)));
-      if (nodes.length !== box.children.length || nodes.some((n, i) => box.children[i] !== n)) box.replaceChildren(...nodes);
+      if (nodes.length === box.children.length && nodes.every((n, i) => box.children[i] === n)) return;
+      if (box === modBox && drag) dragEnd(false);
+      box.replaceChildren(...nodes);
     };
     themeGroup.hidden = !themes.length;
     fill(themeBox, themes.length ? [[NONE, true, chosen === "none"], ...themes.map(m => [m, true, chosen === m.id])] : []);
     modGroup.hidden = !others.length;
     fill(modBox, others.map(m => [m, false, m.active]));
+    modBox.classList.toggle("sortable", others.length > 1);
     const on = others.filter(m => m.active).length;
     countEl.textContent = on === others.length ? "All on" : on ? `${on} of ${others.length} on` : "All off";
     emptyEl.hidden = all.length > 0;
@@ -2411,6 +2497,131 @@
     const up = l.scrollTop > 1, down = l.scrollTop + l.clientHeight < l.scrollHeight - 1;
     if (l.classList.contains("more-up") !== up) l.classList.toggle("more-up", up);
     if (l.classList.contains("more-down") !== down) l.classList.toggle("more-down", down);
+  }
+
+  /* ---- Putting the mods in order ---- */
+  // A mod's card is dragged to another place: with the mouse from anywhere on it but its buttons, with a finger by its
+  // grip. Alt+Up and Alt+Down move the card whose switch has focus. The other cards slide aside while it moves, the
+  // list scrolls when it's held near the top or bottom, and Esc puts it back. Only the list's order changes: when
+  // and how each mod runs stays the same.
+  const modCards = () => [...modBox.children];
+  const shownAt = n => n.offsetTop + (parseFloat(n.style.translate.split(" ")[1]) || 0);
+  function saveOrder(ids) {
+    state.order = [...ids, ...state.order.filter(id => !ids.includes(id))].slice(0, ORDER_MAX);
+    save();
+  }
+  // Changes the order with fn, then slides each card from where it was shown to its new place.
+  function flip(fn) {
+    const was = new Map(modCards().map(n => [n, shownAt(n)]));
+    modBox.classList.add("settle");
+    for (const n of was.keys()) n.style.translate = "";
+    fn();
+    const moved = modCards().filter(n => was.has(n) && was.get(n) !== n.offsetTop);
+    for (const n of moved) n.style.translate = `0 ${was.get(n) - n.offsetTop}px`;
+    void modBox.offsetHeight;
+    modBox.classList.remove("settle");
+    for (const n of moved) n.style.translate = "";
+  }
+  // The card being dragged stays above the others until it has landed.
+  const landing = c => {
+    c.style.zIndex = "1";
+    setTimeout(() => { if (!c.classList.contains("dragging")) c.style.zIndex = ""; }, 260);
+  };
+  function dragDown(e) {
+    if (drag || e.button !== 0 || !e.isPrimary || modBox.children.length < 2 || busy) return;
+    const c = e.target.closest?.(".card");
+    if (!c || c.parentNode !== modBox || e.target.closest(".btn")) return;
+    if (e.pointerType === "touch" && !e.target.closest(".grip")) return;
+    drag = { c, id: e.pointerId, y0: e.clientY, cy: e.clientY, live: false, raf: 0 };
+  }
+  function dragLive() {
+    const d = drag, c = d.c, cards = modCards();
+    d.live = true;
+    d.cards = cards;
+    d.from = d.to = cards.indexOf(c);
+    d.tops = cards.map(n => n.offsetTop);
+    d.hs = cards.map(n => n.offsetHeight);
+    d.gap = cards.length > 1 ? d.tops[1] - d.tops[0] - d.hs[0] : 0;
+    d.s0 = listEl.scrollTop;
+    d.box = listEl.getBoundingClientRect();
+    try { c.setPointerCapture(d.id); } catch { /* the pointer is already gone */ }
+    c.classList.add("dragging");
+    modBox.classList.add("sorting");
+    panel.classList.add("sorting");
+    d.raf = requestAnimationFrame(dragScroll);
+  }
+  function dragMove() {
+    const d = drag, last = d.cards.length - 1, top = d.tops[d.from], h = d.hs[d.from];
+    // The card stays inside the Mods list.
+    const dy = Math.max(d.tops[0] - top, Math.min(d.tops[last] + d.hs[last] - top - h, d.cy - d.y0 + listEl.scrollTop - d.s0));
+    d.c.style.translate = `0 ${dy}px`;
+    // Its place: going up, it passes each card whose middle its top edge is above; going down, each card whose middle
+    // its bottom edge is below. Held against either end of the list, it has passed them all.
+    let to = d.from;
+    for (let j = 0; j <= last; j++) {
+      const mid = d.tops[j] + d.hs[j] / 2;
+      if (j < d.from && top + dy < mid) to--;
+      else if (j > d.from && top + h + dy > mid) to++;
+    }
+    if (to === d.to) return;
+    d.to = to;
+    const step = h + d.gap;
+    d.cards.forEach((n, j) => {
+      if (j === d.from) return;
+      const s = d.from < to && j > d.from && j <= to ? -step : to < d.from && j >= to && j < d.from ? step : 0;
+      n.style.translate = s ? `0 ${s}px` : "";
+    });
+  }
+  // Held near the top or bottom of the list, it scrolls, faster the closer the pointer gets to the edge.
+  function dragScroll() {
+    const d = drag;
+    if (!d?.live) return;
+    const zone = Math.min(56, d.box.height / 4), over = d.cy - (d.box.bottom - zone), under = d.box.top + zone - d.cy;
+    const v = over > 0 ? over : under > 0 ? -under : 0;
+    if (v) {
+      const was = listEl.scrollTop;
+      listEl.scrollTop += Math.max(-18, Math.min(18, Math.round(v / 3))) || Math.sign(v);
+      if (listEl.scrollTop !== was) dragMove();
+    }
+    d.raf = requestAnimationFrame(dragScroll);
+  }
+  function dragEnd(keep, released) {
+    const d = drag;
+    drag = null;
+    if (!d?.live) return;
+    cancelAnimationFrame(d.raf);
+    try { if (d.c.hasPointerCapture(d.id)) d.c.releasePointerCapture(d.id); } catch { /* already released */ }
+    // The click that ends a drag doesn't switch the mod, even when Esc put the card back before the button was let go.
+    // The next press starts afresh.
+    dropped = true;
+    if (released) setTimeout(() => { dropped = false; });
+    modBox.classList.remove("sorting");
+    panel.classList.remove("sorting");
+    landing(d.c);
+    if (keep && d.to !== d.from && d.c.isConnected) {
+      const ids = d.cards.map(n => n.dataset.mod);
+      ids.splice(d.to, 0, ...ids.splice(d.from, 1));
+      flip(() => {
+        saveOrder(ids);
+        render();
+      });
+      sound("ui_onchange");
+    } else for (const n of d.cards) n.style.translate = "";
+    d.c.classList.remove("dragging");
+  }
+  function moveCard(c, by) {
+    const cards = modCards(), from = cards.indexOf(c), to = from + by;
+    if (from < 0 || to < 0 || to >= cards.length) return;
+    const ids = cards.map(n => n.dataset.mod);
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    landing(c);
+    flip(() => {
+      saveOrder(ids);
+      render();
+    });
+    sound("ui_onchange");
+    const m = mods.get(c.dataset.mod);
+    if (m) say(`${m.name} is now ${to + 1} of ${cards.length}.`);
   }
 
   // The look follows the active theme. A theme added as a script, under one of the known names, gets its look too.
@@ -2486,7 +2697,8 @@
   // Esc steps back first: out of choosing a key, then out of Add a script, Import or Edit (as Cancel does there), then out of
   // the menu. Each sounds like the button that does the same.
   function back() {
-    if (listening) {
+    if (drag?.live) dragEnd(false);
+    else if (listening) {
       stopListening();
       sound("ui_click");
     } else if (adding) {

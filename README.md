@@ -220,8 +220,9 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 
 ## Changelog
 
-### 1.9.0 — 2026-11-19
+### 1.9.0 — 2026-11-27
 - **Put your mods in order:** drag a mod's card up or down the list (or move it with Alt+Up and Alt+Down). The order is saved, and new mods go at the end.
+- **All 77 Shell Shockers mirror domains** are now covered in `@match`.
 
 ### 1.8.1 — 2026-11-13
 - **Export includes Smoke Logo, Shellstrike and Crosshair Mod:** the file now carries their install links, like the other Virojet mods. Before, an exported file left them out.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shell Shockers Mod Menu
 // @namespace    https://github.com/Virojet
-// @version      1.9.0
+// @version      1.9.1
 // @description  One menu for your Shell Shockers mods. Add any userscript, switch themes and turn mods on or off without reloading.
 // @author       Virojet
 // @license      MIT
@@ -125,7 +125,7 @@
   "use strict";
   if (window.ssModMenu) return;
 
-  const VERSION = "1.9.0";
+  const VERSION = "1.9.1";
   // Saved before anything can wrap it: the menu's own record of page changes uses it.
   const NativeMO = window.MutationObserver;
   const STORE = "ssmm.v1";
@@ -134,7 +134,31 @@
   // The game's own UI sounds, used the way the game uses them: a button clicks, a switch or theme changes, the Add view
   // toggles like a tab, the menu opens and closes like a popup, an added script confirms, and a removal or a refusal
   // resets. One asked for before the game has loaded it logs an error, so it's skipped.
-  const sound = name => { try { const b = window.BAWK; if (b?.sounds?.[name]) b.play(name); } catch { /* not ready yet */ } };
+  // After a tab switch, an audio-device change or a phone call the browser suspends (or "interrupts") the game's
+  // AudioContext, and a clip started then is lost. So the context is woken first and the sound plays once it runs,
+  // unless that took more than 400 ms (it would arrive late, out of step with the click) or a newer sound was asked
+  // for meanwhile (only the latest one plays, so they never stack).
+  let soundGen = 0;
+  const sound = name => {
+    try {
+      const b = window.BAWK;
+      if (!b?.sounds?.[name] || typeof b.play !== "function") return;
+      const gen = ++soundGen;
+      const ctx = b.audioCtx;
+      if (ctx && (ctx.state === "suspended" || ctx.state === "interrupted")) {
+        const at = performance.now();
+        const waits = [];
+        try { if (typeof b.resume === "function") waits.push(b.resume()); } catch { /* the context's own resume still runs */ }
+        try { if (typeof ctx.resume === "function") waits.push(ctx.resume()); } catch { /* nothing more to try */ }
+        Promise.all(waits.map(p => Promise.resolve(p).catch(() => {}))).then(() => {
+          if (gen !== soundGen || ctx.state !== "running" || performance.now() - at > 400) return;
+          try { b.play(name); } catch { /* not ready */ }
+        });
+        return;
+      }
+      b.play(name);
+    } catch { /* not ready yet */ }
+  };
 
   /* ---- document.head.innerHTML += ---- */
   // Several themes made from the community's theme template add their stylesheet with
@@ -1824,6 +1848,44 @@
       --mm-title-font: 800 1.375em/1.15 var(--mm-font);
       --mm-title-shade: none;
     }
+    /* Siq's Theme: obsidian glass with its royal purple (#3f1269) for what's on, and lilac light text. */
+    :host([data-skin="dark-purple"]) {
+      --mm-ink: #ece4f7;
+      --mm-sub: rgba(236, 228, 247, .8);
+      --mm-head: #f6f0ff;
+      --mm-head-sub: rgba(203, 186, 228, .92);
+      --mm-panel: linear-gradient(rgba(20, 12, 30, .94), rgba(12, 7, 19, .97)), #0c0713;
+      --mm-veil: rgba(12, 7, 19, .93);
+      --mm-frame: #6b3aa8;
+      --mm-sheen: rgba(226, 204, 255, .12);
+      --mm-glass: rgba(255, 255, 255, .045);
+      --mm-glass-hi: rgba(120, 66, 186, .2);
+      --mm-glass-on: rgba(63, 18, 105, .55);
+      --mm-edge: rgba(190, 160, 232, .2);
+      --mm-edge-hi: rgba(206, 176, 247, .6);
+      --mm-line: rgba(190, 160, 232, .22);
+      --mm-lip: inset 0 1px 0 rgba(226, 204, 255, .07);
+      --mm-shade: 0 0 transparent;
+      --mm-shade-hi: 0 .75em 1.5em -.6em rgba(0, 0, 0, .6);
+      --mm-track: rgba(255, 255, 255, .14);
+      --mm-track-shade: inset 0 2px 4px rgba(0, 0, 0, .45);
+      --mm-on: linear-gradient(180deg, #8c4fd6, #3f1269);
+      --mm-on-edge: #b98af0;
+      --mm-on-ring: rgba(185, 138, 240, .6);
+      --mm-bar: rgba(0, 0, 0, .45);
+      --mm-bar-shade: inset 0 1px 0 rgba(226, 204, 255, .07);
+      --mm-btn: rgba(255, 255, 255, .08);
+      --mm-btn-hi: rgba(140, 79, 214, .26);
+      --mm-kbd: rgba(255, 255, 255, .1);
+      --mm-toast: rgba(16, 9, 25, .96);
+      --mm-toast-shade: 0 .75em 2em rgba(0, 0, 0, .55);
+      --mm-err: #ffb4c8;
+      --mm-focus: #cfa8ff;
+      --mm-close-hi: rgba(185, 138, 240, .16);
+      --mm-backdrop: rgba(6, 2, 12, .58);
+      --mm-lift: 0 1.6em 4.5em rgba(0, 0, 0, .65);
+      --mm-title-shade: .1em .1em 0 rgba(0, 0, 0, .85);
+    }
     * { box-sizing: border-box; }
     button, textarea { font: inherit; color: inherit; }
     [hidden] { display: none !important; }
@@ -2645,7 +2707,7 @@
   }
 
   // The look follows the active theme. A theme added as a script, under one of the known names, gets its look too.
-  const SKINS = { "cherry-blossom": /cherry[\s-]*blossom/i, "blossom-v4": /blossom[\s-]*v4/i, "fuji-dusk": /fuji[\s-]*dusk/i, "fuji-dark": /fuji[\s-]*dark/i, "gojo": /gojo/i };
+  const SKINS = { "cherry-blossom": /cherry[\s-]*blossom/i, "blossom-v4": /blossom[\s-]*v4/i, "fuji-dusk": /fuji[\s-]*dusk/i, "fuji-dark": /fuji[\s-]*dark/i, "gojo": /gojo/i, "dark-purple": /siq'?s[\s-]*theme|dark[\s-]*purple/i };
   const skinOf = t => !t ? "" : Object.hasOwn(SKINS, t.id) ? t.id : (t.script && Object.keys(SKINS).find(k => SKINS[k].test(t.script.name))) || "";
   // Any other theme: the colour its text ends up with decides between the light glass and the dark.
   let toneOf = null;

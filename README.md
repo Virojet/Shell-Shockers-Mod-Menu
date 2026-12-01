@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.9.0-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.9.1-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -219,6 +219,10 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.9.1 — 2026-12-01
+- **Menu sounds come back:** when the browser pauses the game's audio, Mod Menu's sounds start again instead of staying silent, and a sound that was held up no longer plays late.
+- **Siq's Theme look:** with Siq's Theme installed, Mod Menu takes its purple glass and lilac text.
 
 ### 1.9.0 — 2026-11-27
 - **Put your mods in order:** drag a mod's card up or down the list (or move it with Alt+Up and Alt+Down). The order is saved, and new mods go at the end.

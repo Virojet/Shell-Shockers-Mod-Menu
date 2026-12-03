@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.9.1-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.9.2-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -160,8 +160,8 @@ Mods Tampermonkey runs show up here too:
 
 | Mod | What it does |
 |---|---|
-| **[Smoke Logo](https://github.com/Virojet/Shell-Shockers-Smoke-Logo)** | Add your own logo to grenade and rocket smoke. |
-| **[Shellstrike Mod](https://github.com/Virojet/Shell-Shockers-Shellstrike-Mod)** | Shellstrike-themed smoke and effects. |
+| **[Smoke Logo](https://github.com/Virojet/Shell-Shockers-Smoke-Logo)** | Add your own logo to grenade and rocket smoke. Use one smoke-logo mod at a time: it pauses while Shellstrike is on. |
+| **[Shellstrike Mod](https://github.com/Virojet/Shell-Shockers-Shellstrike-Mod)** | Shellstrike-themed smoke and effects. Use one smoke-logo mod at a time: while it's on, Smoke Logo pauses. |
 | **[Crosshair Mod](https://github.com/Virojet/Shell-Shockers-Crosshair-Mod)** | Better HUD's crosshair editor on its own. It steps aside when Better HUD runs. |
 
 ## For mod authors
@@ -224,6 +224,7 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - **Lighter while your scripts run:** keeping track of what each script does now costs less than a third of what it did. With one busy script on the home screen, Mod Menu's own work fell from about 3 ms to under 1 ms per second, and the game's own animation frames and timers no longer pay for it.
 - **The game's code stays the game's:** what the game's own code sets up or changes stays the game's, even when a script's code called it, so turning a script off never stops the game's own loop.
 - **The menu button waits while you aim:** it no longer comes back while the game has the mouse, and returns as soon as you leave aiming.
+- **Reliable script downloads & faster update checks:** added per-request timeouts and automatic jsDelivr mirror fallback for GitHub script and `@resource` downloads, bounded-concurrency update checks so one stalled host never blocks the rest, and safe own-property lookups in `GM_getValues`.
 
 ### 1.9.1 — 2026-12-01
 - **Menu sounds come back:** when the browser pauses the game's audio, Mod Menu's sounds start again instead of staying silent, and a sound that was held up no longer plays late.

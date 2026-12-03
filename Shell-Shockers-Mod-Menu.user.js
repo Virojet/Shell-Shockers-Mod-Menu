@@ -1104,8 +1104,8 @@
     const listValues = () => Object.keys(values());
     const getValues = keys => {
       const v = values();
-      if (Array.isArray(keys)) return Object.fromEntries(keys.filter(k => k in v).map(k => [k, v[k]]));
-      if (keys && typeof keys === "object") return Object.fromEntries(Object.entries(keys).map(([k, d]) => [k, k in v ? v[k] : d]));
+      if (Array.isArray(keys)) return Object.fromEntries(keys.filter(k => Object.hasOwn(v, k)).map(k => [k, v[k]]));
+      if (keys && typeof keys === "object") return Object.fromEntries(Object.entries(keys).map(([k, d]) => [k, Object.hasOwn(v, k) ? v[k] : d]));
       return v;
     };
     const setValues = obj => { for (const [k, val] of Object.entries(obj || {})) setValue(k, val); };
@@ -1296,27 +1296,69 @@
     };
   }
 
+  // Per-request fetch timeout and automatic jsDelivr mirror fallback for raw.githubusercontent.com downloads.
+  const FETCH_TIMEOUT = 10000;
+  function ghMirrorUrl(url) {
+    let u;
+    try { u = new URL(url); } catch { return ""; }
+    if (u.hostname.toLowerCase() !== "raw.githubusercontent.com") return "";
+    const parts = u.pathname.replace(/^\/+/, "").split("/");
+    if (parts.length < 4) return "";
+    const [owner, repo] = parts;
+    let ref, rest;
+    if (parts[2] === "refs" && (parts[3] === "heads" || parts[3] === "tags") && parts.length >= 6) {
+      ref = parts[4];
+      rest = parts.slice(5).join("/");
+    } else {
+      ref = parts[2];
+      rest = parts.slice(3).join("/");
+    }
+    if (!owner || !repo || !ref || !rest) return "";
+    return `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${ref}/${rest}`;
+  }
+  async function fetchWithFallback(url, read, opts = { credentials: "omit" }, timeoutMs = FETCH_TIMEOUT) {
+    const mirror = ghMirrorUrl(url);
+    const targets = mirror ? [url, mirror] : [url];
+    let lastStatus = 0, timedOut = false;
+    for (const target of targets) {
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : 0;
+      try {
+        const r = await fetch(target, ctrl ? { ...opts, signal: ctrl.signal } : opts);
+        if (!r.ok) {
+          lastStatus = r.status;
+          continue;
+        }
+        return await read(r);
+      } catch (err) {
+        if (err && err.name === "AbortError") timedOut = true;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (lastStatus) throw Object.assign(new Error(`HTTP ${lastStatus}`), { status: lastStatus });
+    throw Object.assign(new Error(timedOut ? "timeout" : "network"), { timedOut });
+  }
   // A Greasy Fork page link is looked up, and a GitHub file page becomes its raw file.
   async function download(url) {
     let u = url.trim();
     const gf = /^https?:\/\/(?:www\.)?(greasyfork|sleazyfork)\.org\/(?:[\w-]+\/)?scripts\/(\d+)(?:-[^/?#]*)?\/?(?:[?#].*)?$/i.exec(u);
     if (gf) {
       try {
-        const r = await fetch(`https://${gf[1].toLowerCase()}.org/scripts/${gf[2]}.json`, { credentials: "omit" });
-        u = (r.ok && (await r.json()).code_url) || "";
+        const meta = await fetchWithFallback(`https://${gf[1].toLowerCase()}.org/scripts/${gf[2]}.json`, r => r.json(), { credentials: "omit" });
+        u = (meta && meta.code_url) || "";
       } catch { u = ""; }
       if (!u) throw new Error("Couldn't look up that Greasy Fork script. Open it, copy all of its code, and paste it here.");
     }
     const gh = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/i.exec(u);
     if (gh) u = `https://raw.githubusercontent.com/${gh[1]}/${gh[2]}/${gh[3]}`;
-    let r;
     try {
-      r = await fetch(u, { credentials: "omit", cache: "no-cache" });
-    } catch {
+      return await fetchWithFallback(u, r => r.text(), { credentials: "omit", cache: "no-cache" });
+    } catch (err) {
+      if (err && err.status) throw new Error(`The download failed (error ${err.status}). Check the link.`);
+      if (err && err.timedOut) throw new Error("The download timed out. Check your connection or paste the script's code here.");
       throw new Error("That site doesn't let the game download from it. Open the link, copy all of the code, and paste it here.");
     }
-    if (!r.ok) throw new Error(`The download failed (error ${r.status}). Check the link.`);
-    return r.text();
   }
   const dataUrl = blob => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
 
@@ -1376,10 +1418,11 @@
     else for (const line of meta.resource) {
       const [, rn, ru] = /^(\S+)\s+(\S+)/.exec(line) || [];
       if (!rn) continue;
+      const ghRes = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/i.exec(ru);
+      const target = ghRes ? `https://raw.githubusercontent.com/${ghRes[1]}/${ghRes[2]}/${ghRes[3]}` : ru;
       try {
-        const r = await fetch(ru, { credentials: "omit" });
-        if (!r.ok) throw new Error(String(r.status));
-        res[rn] = await dataUrl(await r.blob());
+        const blob = await fetchWithFallback(target, r => r.blob(), { credentials: "omit" });
+        res[rn] = await dataUrl(blob);
       } catch { throw new Error(`Couldn't download ${fileName(ru)}, a file it needs.`); }
     }
     try { new Function(...API_NAMES, lib + "\n" + code); } catch (err) { throw new Error(`Its code has an error: ${err.message}`); }
@@ -2994,14 +3037,18 @@
     checking = true;
     checkBtn.disabled = true;
     say("Checking…");
-    let failed = 0;
+    let failed = 0, next = 0;
     updates.clear();
-    for (const x of todo) {
-      try {
-        const v = parseMeta(await download(x.from)).meta.version;
-        if (v && newer(v, x.version)) updates.set("us." + x.key, v);
-      } catch { failed++; }
-    }
+    const workers = Math.min(4, todo.length);
+    await Promise.all(Array.from({ length: workers }, async () => {
+      while (next < todo.length) {
+        const x = todo[next++];
+        try {
+          const v = parseMeta(await download(x.from)).meta.version;
+          if (v && newer(v, x.version)) updates.set("us." + x.key, v);
+        } catch { failed++; }
+      }
+    }));
     checking = false;
     checkBtn.disabled = false;
     const n = updates.size;

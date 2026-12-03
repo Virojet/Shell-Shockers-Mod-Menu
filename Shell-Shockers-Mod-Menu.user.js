@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shell Shockers Mod Menu
 // @namespace    https://github.com/Virojet
-// @version      1.9.1
+// @version      1.9.2
 // @description  One menu for your Shell Shockers mods. Add any userscript, switch themes and turn mods on or off without reloading.
 // @author       Virojet
 // @license      MIT
@@ -125,7 +125,7 @@
   "use strict";
   if (window.ssModMenu) return;
 
-  const VERSION = "1.9.1";
+  const VERSION = "1.9.2";
   // Saved before anything can wrap it: the menu's own record of page changes uses it.
   const NativeMO = window.MutationObserver;
   const STORE = "ssmm.v1";
@@ -259,7 +259,7 @@
 
   function register(def) {
     // A script the menu runs that adds itself joins its own card: its disable() runs before the rest is undone.
-    const run = def && typeof def === "object" && !def[SCRIPT] ? callerRun(true) : null;
+    const run = def && typeof def === "object" && !def[SCRIPT] ? callerRun(true, register) : null;
     if (run) return adopt(run, def);
     const ok = def && typeof def === "object" && ID_RE.test(String(def.id)) &&
       (def.alwaysOn || (typeof def.enable === "function" && typeof def.disable === "function"));
@@ -587,16 +587,30 @@
   let current = null;         // the run whose code is running right now (null: the page's)
   let nextRun = 1;
   const RUN_URL = /^mm-script:\/(\d+)\//;
-  const PEEK = 12, DEPTH = 60;
+  // How many frames under the wrapper a look reads. The wrapper's own frames are left out of the count (see stack()),
+  // so 8 covers the page's calls and a script's own callbacks at once; the long look is for deep script stacks.
+  const PEEK = 8, DEPTH = 60;
   const v8 = typeof Error.captureStackTrace === "function";
-  const frameName = f => f.getScriptNameOrSourceURL?.() || f.getFileName?.() || (f.isEval?.() ? "eval" : "");
+  // The game's code is a script the page adds as text, which has no name: its frames give "" where the browser's
+  // built-ins (forEach, map...) give null. Those frames are the page's; built-ins are skipped.
+  const frameName = f => {
+    const n = f.getScriptNameOrSourceURL?.();
+    if (n) return n;
+    if (n === "") return "inline";
+    return f.getFileName?.() || (f.isEval?.() ? "eval" : "");
+  };
   const textNames = text => String(text || "").split("\n").map(l => (/@(.+?)(?::\d+)*$/.exec(l)?.[1] || "").replace(/ line \d+ > .*$/, ""));
-  function stack(depth, prepare) {
+  // from: the wrapper that is asking. The browser leaves it and everything above it out of the stack, so the look
+  // starts at the code that called the wrapper and the frames it reads are all ones that can decide.
+  function stack(depth, prepare, from) {
     const keep = Error.prepareStackTrace, limit = Error.stackTraceLimit;
     try {
       Error.prepareStackTrace = prepare;
       Error.stackTraceLimit = depth;
-      return new Error().stack;
+      if (!from) return new Error().stack;
+      const o = {};
+      Error.captureStackTrace(o, from);
+      return o.stack;
     } finally {
       Error.prepareStackTrace = keep;
       Error.stackTraceLimit = limit;
@@ -605,8 +619,11 @@
   const selfFile = (v8 && stack(1, (_, frames) => frameName(frames[0]))) || textNames(new Error().stack)[0] || "";
   const runOf = n => { const m = RUN_URL.exec(n); return m ? runs.get(+m[1]) || null : null; };
   const same = n => n;
+  const PAGE = { page: true }; // the call came straight from the page's own code (no script's code above it)
   // frames: the stack, top first, and name(frame) its source name. Each name is read only when it's needed, since
-  // most calls are settled by the first few. Returns undefined when the stack was cut off before it could tell.
+  // most calls are settled by the first few. Returns a run, PAGE (the page's own code made the call, or no script's
+  // code is anywhere on the stack), null (the page's: a script's code with the page's above or under it), or
+  // undefined when the stack was cut off before it could tell.
   function ownerOf(frames, name, strict, cut) {
     let run = null;
     for (const f of frames) {
@@ -617,25 +634,33 @@
         continue;            // the menu's wrappers
       }
       const r = runOf(n);
-      if (!r || (run && r !== run)) return null;
+      if (!r) return run ? null : PAGE;
+      if (run && r !== run) return null;
       if (!strict) return r;
       run = r;
     }
-    return cut ? undefined : run;
+    return cut ? undefined : run || PAGE;
   }
   // One reader per kind of look, made once: this runs on every call a wrapped function gets while a script is on.
   const readers = [false, true].map(strict => [PEEK, DEPTH].map(depth => (_, frames) => ownerOf(frames, frameName, strict, frames.length >= depth)));
-  function callerRun(strict) {
+  // Who made the call to the wrapper `from`: a run, PAGE or null.
+  function lookup(strict, from) {
     if (!live.size || current === MENU) return null;
     if (!v8) return ownerOf(textNames(new Error().stack), same, strict, false) || null;
     // A short look settles almost every call (the game's own calls at once); the long one is rarely needed.
-    const look = readers[+strict], r = stack(PEEK, look[0]);
-    return (r !== undefined ? r : stack(DEPTH, look[1])) || null;
+    const look = readers[+strict], r = stack(PEEK, look[0], from);
+    return (r !== undefined ? r : stack(DEPTH, look[1], from)) || null;
+  }
+  function callerRun(strict, from) {
+    const r = lookup(strict, from);
+    return r === PAGE ? null : r;
   }
 
-  // Page changes are recorded all the time while a script is on, and handed to the run whose code made them:
-  // the records are taken when its code starts and when it ends. Whatever arrives on its own was the page's.
-  const journal = new NativeMO(() => { /* the page's own changes */ });
+  // Page changes are recorded only while a script's code runs (and whatever it calls), and handed to the run whose
+  // code made them: the records are taken when its code starts and when it ends. Outside those spans nothing is
+  // recorded, so the game's own frequent updates cost nothing extra.
+  const journal = new NativeMO(() => { /* nothing is delivered: every span takes its own records */ });
+  const JOURNAL = { childList: true, subtree: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true };
   let journalOn = false;
   function take(run) {
     if (!journalOn) return;
@@ -648,11 +673,15 @@
     if (prev === run) return Reflect.apply(fn, self, args);
     take(prev);
     current = run;
+    // The outermost span of a script's code turns the journal on, and off again when it ends.
+    const outer = !journalOn && run && run !== MENU && run.on;
+    if (outer) { journal.observe(document, JOURNAL); journalOn = true; }
     try {
       return Reflect.apply(fn, self, args);
     } finally {
       take(run);
       current = prev;
+      if (outer) { journal.disconnect(); journalOn = false; }
       if (run && run !== MENU) wake();
     }
   }
@@ -821,7 +850,6 @@
       this.commands.clear();
       this.watchers.clear();
       this.defs = [];
-      if (!live.size && journalOn) { journal.disconnect(); journalOn = false; }
     }
     undoPage() {
       // Its nodes come out; what it took out goes back where it was, newest first.
@@ -886,9 +914,9 @@
     });
 
     const captureOf = o => typeof o === "boolean" ? o : !!(o && o.capture);
-    swap(ET, "addEventListener", add => function (type, listener, options) {
+    swap(ET, "addEventListener", add => function addEventListener(type, listener, options) {
       const target = this ?? W;
-      const run = listener && (typeof listener === "function" || typeof listener === "object") ? callerRun(true) : null;
+      const run = listener && (typeof listener === "function" || typeof listener === "object") ? callerRun(true, addEventListener) : null;
       if (!run) return add.call(target, type, listener, options);
       type = String(type);
       const capture = captureOf(options);
@@ -920,37 +948,59 @@
       return remove.call(target, type, e.fn, options);
     });
 
-    const ownFn = fn => typeof fn === "function" ? callerRun(true) : null;
-    swap(W, "setTimeout", set => function (fn, ms, ...args) {
-      const run = ownFn(fn);
+    const ownFn = (fn, from) => typeof fn === "function" ? callerRun(true, from) : null;
+    // A callback the page's own code passed to a one-shot timer before is the page's, and skips the look: the game's
+    // frame loop passes the same function every frame. Only callbacks passed straight from the page's code (no
+    // script's code above it) are kept, and only for timers that run once, so at worst a script that hands one of the
+    // game's own callbacks to a timer itself has that one call run after the script is turned off.
+    const pageFns = new WeakSet();
+    // The script callback a frame or timer of the menu's is running right now. When it sets itself up again while it
+    // runs as its script (a frame loop, a timer chain), the new one is the script's too, without a look.
+    let armedRun = null, armedFn = null;
+    const arm = (run, fn, args) => {
+      const r = armedRun, f = armedFn;
+      armedRun = run;
+      armedFn = fn;
+      try { return within(run, fn, W, args); } finally { armedRun = r; armedFn = f; }
+    };
+    const oneShot = (fn, from) => {
+      if (typeof fn !== "function" || pageFns.has(fn)) return null;
+      if (fn === armedFn && current === armedRun) return armedRun;
+      const r = lookup(true, from);
+      if (r !== PAGE) return r;
+      pageFns.add(fn);
+      return null;
+    };
+    swap(W, "setTimeout", set => function setTimeout(fn, ms, ...args) {
+      const run = oneShot(fn, setTimeout);
       if (!run) return set.call(W, fn, ms, ...args);
-      const id = set.call(W, () => { run.timers.delete(id); if (run.on) within(run, fn, W, args); }, ms);
+      const id = set.call(W, () => { run.timers.delete(id); if (run.on) arm(run, fn, args); }, ms);
       run.timers.add(id);
       return id;
     });
-    swap(W, "setInterval", set => function (fn, ms, ...args) {
-      const run = ownFn(fn);
+    swap(W, "setInterval", set => function setInterval(fn, ms, ...args) {
+      const run = ownFn(fn, setInterval);
       if (!run) return set.call(W, fn, ms, ...args);
       const id = set.call(W, () => { if (run.on) within(run, fn, W, args); }, ms);
       run.intervals.add(id);
       return id;
     });
-    swap(W, "requestAnimationFrame", set => function (fn) {
-      const run = ownFn(fn);
+    swap(W, "requestAnimationFrame", set => function requestAnimationFrame(fn) {
+      const run = oneShot(fn, requestAnimationFrame);
       if (!run) return set.call(W, fn);
-      const id = set.call(W, t => { run.frames.delete(id); if (run.on) within(run, fn, W, [t]); });
+      const id = set.call(W, t => { run.frames.delete(id); if (run.on) arm(run, fn, [t]); });
       run.frames.add(id);
       return id;
     });
-    swap(W, "requestIdleCallback", set => function (fn, opts) {
-      const run = ownFn(fn);
+    swap(W, "requestIdleCallback", set => function requestIdleCallback(fn, opts) {
+      const run = oneShot(fn, requestIdleCallback);
       if (!run) return set.call(W, fn, opts);
       const id = set.call(W, d => { run.idles.delete(id); if (run.on) within(run, fn, W, [d]); }, opts);
       run.idles.add(id);
       return id;
     });
-    swap(W, "queueMicrotask", set => function (fn) {
-      const run = ownFn(fn);
+    swap(W, "queueMicrotask", set => function queueMicrotask(fn) {
+      const run = oneShot(fn, queueMicrotask);
       return set.call(W, run ? () => { if (run.on) within(run, fn, W, []); } : fn);
     });
 
@@ -959,7 +1009,7 @@
       if (typeof Native !== "function" || !d?.configurable) continue;
       const Observer = function (cb, ...rest) {
         if (!new.target) return Reflect.apply(Native, this, [cb, ...rest]); // throws, like the real one
-        const run = ownFn(cb);
+        const run = ownFn(cb, Observer);
         const obs = Reflect.construct(Native, [run ? function (...a) { if (run.on) return within(run, cb, this, a); } : cb, ...rest], new.target === Observer ? Native : new.target);
         if (run) run.observers.add(obs);
         return obs;
@@ -973,9 +1023,9 @@
     // Each change goes on the record of whoever's code made it: a script's after an await or in a promise
     // callback, and the game's when a script's code calls into the game. Changes off the page (to nodes not in
     // the document yet) aren't recorded, so they aren't checked either.
-    const viaRun = light => f => function (...a) {
+    const viaRun = light => f => function via(...a) {
       if (!live.size || current === MENU || (light && !current && !awake) || this?.isConnected === false) return Reflect.apply(f, this, a);
-      const run = callerRun(false);
+      const run = callerRun(false, via);
       return run === current ? Reflect.apply(f, this, a) : within(run, f, this, a);
     };
     const each = (proto, light, keys) => { if (proto) for (const k of keys) swap(proto, k, viaRun(light)); };
@@ -1153,10 +1203,6 @@
     runs.set(run.n, run);
     live.add(run);
     m.run = run;
-    if (!journalOn) {
-      journal.observe(document, { childList: true, subtree: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true });
-      journalOn = true;
-    }
     const api = gmApi(run), before = snapshot();
     try {
       within(run, fn, window, API_NAMES.map(k => api[k]));
@@ -3403,8 +3449,11 @@
   /* ---- Launcher: a button beside the game's Settings and Fullscreen buttons ---- */
   // The game rebuilds its top bar on some screen changes. The bar and what holds it are watched for their own
   // children only, so the button is back at once and the game's other updates never wake this up.
+  // While the player aims (the pointer is locked) or the tab is hidden, nothing is checked: the bar can't be seen
+  // then, and the button is put back as soon as the pointer is freed.
   const barWatch = new NativeMO(() => placeLauncher());
   function placeLauncher() {
+    if (document.pointerLockElement || document.hidden) return;
     const row = byId("corner-buttons");
     if (!row || (launcher && launcher.parentNode === row)) return;
     if (current !== MENU) return within(MENU, placeLauncher, null, []);
@@ -3461,6 +3510,7 @@
     placeLauncher();
     // In case the whole top bar is replaced somewhere the watch above can't see.
     setInterval(placeLauncher, 2000);
+    document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement) placeLauncher(); });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();

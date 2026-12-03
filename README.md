@@ -105,7 +105,7 @@ Some changes can't be undone without a reload. When that happens, the card says 
 | It hit an error inside the game's code. | The script hooks the game and no longer fits this version of the game. If the game misbehaves, turn it off and reload. |
 | The game didn't start: this script hit an error… | Its error stopped the game from loading. Press the menu key, turn it off and reload. A notice says the same, since the game's own screen never appears. |
 
-Changes a script makes inside the game's own data, or saves in the game's storage, aren't tracked. Neither is a text, style or attribute change it makes right after a download finishes; that change stays until you reload.
+Changes a script makes inside the game's own data, or saves in the game's storage, aren't tracked. Neither is a text, style or attribute change it makes right after a download finishes; that change stays until you reload. What the game's own code sets up or changes stays the game's, even when a script's code called it, so turning a script off never stops the game's own loop.
 
 ### Where added scripts are kept
 
@@ -219,6 +219,11 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.9.2 — 2026-12-03
+- **Lighter while your scripts run:** keeping track of what each script does now costs less than a third of what it did. With one busy script on the home screen, Mod Menu's own work fell from about 3 ms to under 1 ms per second, and the game's own animation frames and timers no longer pay for it.
+- **The game's code stays the game's:** what the game's own code sets up or changes stays the game's, even when a script's code called it, so turning a script off never stops the game's own loop.
+- **The menu button waits while you aim:** it no longer comes back while the game has the mouse, and returns as soon as you leave aiming.
 
 ### 1.9.1 — 2026-12-01
 - **Menu sounds come back:** when the browser pauses the game's audio, Mod Menu's sounds start again instead of staying silent, and a sound that was held up no longer plays late.

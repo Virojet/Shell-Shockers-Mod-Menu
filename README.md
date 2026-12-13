@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.9.2-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.9.3-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -219,6 +219,9 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.9.3 — 2026-12-13
+- **Icon:** a Mod Menu icon (an orange puzzle piece between MOD and MENU), shown on Greasy Fork and in your script manager. Nothing else changed.
 
 ### 1.9.2 — 2026-12-03
 - **Lighter while your scripts run:** keeping track of what each script does now costs less than a third of what it did. With one busy script on the home screen, Mod Menu's own work fell from about 3 ms to under 1 ms per second, and the game's own animation frames and timers no longer pay for it.

@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.10.0-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.10.1-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -34,7 +34,7 @@ Tampermonkey updates it by itself from this page when a new version is out.
 
 To pick a different key, open the menu and click **Hotkey** at the bottom, then press the new key. Esc cancels. Keys the game already uses (like W or R) are refused, so the menu never steals a control.
 
-Each card shows its mod or theme icon. If the menu has no local picture for a script, it shows the initials instead.
+Installed mods and themes show their icons. If the menu has no local picture for a script, it shows the initials instead.
 
 ## Put your mods in order
 
@@ -224,6 +224,9 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.10.1 — 2026-12-13
+- Removed the icons next to Mod Menu and Game default. Installed mods and themes keep their icons.
 
 ### 1.10.0 — 2026-12-13
 - Mod and theme cards now show their icons. The menu includes artwork for ten mods and themes, reads embedded icons from added scripts and uses initials for missing pictures. Opening the menu makes no icon requests.

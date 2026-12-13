@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shell Shockers Mod Menu
 // @namespace    https://github.com/Virojet
-// @version      1.11.0
+// @version      1.11.1
 // @description  One menu for your Shell Shockers mods. Add any userscript, switch themes and turn mods on or off without reloading.
 // @author       Virojet
 // @icon         data:image/png;base64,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
@@ -126,7 +126,7 @@
   "use strict";
   if (window.ssModMenu) return;
 
-  const VERSION = "1.11.0";
+  const VERSION = "1.11.1";
   // Saved before anything can wrap it: the menu's own record of page changes uses it.
   const NativeMO = window.MutationObserver;
   const STORE = "ssmm.v1";
@@ -2186,16 +2186,27 @@
     }
     .panel.dropping .drop { opacity: 1; visibility: visible; }
 
-    /* When the buttons don't fit beside the version and some room for a message, they go on a row of their own. The
-       message's room doesn't depend on the message, so the buttons don't move when one shows. */
+    /* The footer is one row of buttons that share its width. Where they can't all fit (a phone), the row scrolls
+       sideways instead of wrapping. Messages show under the title, in the line that explains the menu. */
     footer {
-      display: flex; flex-wrap: wrap; align-items: center; gap: .45em .6em; margin-top: 1em; padding: .5em .5em .5em .875em;
-      border: 1px solid var(--mm-edge); border-radius: 1em; background: var(--mm-bar); box-shadow: var(--mm-bar-shade);
-      font-size: .875em; font-weight: 900;
+      margin-top: 1.1em; padding: .65em; border: 1px solid var(--mm-edge); border-radius: 1.1em;
+      background: var(--mm-bar); box-shadow: var(--mm-bar-shade); font-size: .875em; font-weight: 900;
     }
-    .mmver { flex: none; }
-    .hint { flex: 1 1 8em; min-width: 0; font-size: .9em; font-weight: 700; color: var(--mm-sub); }
-    .tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .45em .6em; margin-left: auto; }
+    .tools { display: flex; flex-wrap: nowrap; align-items: center; gap: .65em; overflow-x: auto; scrollbar-width: none; }
+    .tools::-webkit-scrollbar { display: none; }
+    footer .btn { flex: 1 0 auto; height: 2.45em; padding: 0 1.05em; }
+    footer .key { padding-right: .4em; }
+    .mmver { margin-left: .4em; font: 800 .5em var(--mm-font); letter-spacing: 0; text-shadow: none; color: var(--mm-head-sub); vertical-align: .2em; }
+    .sub { display: grid; }
+    .subtext, .hint { grid-area: 1 / 1; min-width: 0; }
+    .hint:empty { visibility: hidden; }
+    .sub:has(.hint:not(:empty)) .subtext { visibility: hidden; }
+    /* The header's own text color stays readable on every theme; a red badge marks a warning. */
+    .sub .hint.warn { color: var(--mm-head-sub); }
+    .sub .hint.warn::before {
+      content: "!"; display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; margin-right: .45em; border-radius: 50%;
+      background: #c62828; color: #fff; font-weight: 900; line-height: 1; vertical-align: .05em;
+    }
     .hint.warn { color: var(--mm-err); }
     .addbtn[aria-expanded="true"] { background-color: var(--mm-glass-on); border-color: var(--mm-edge-hi); }
     .key { padding-right: .35em; }
@@ -2250,8 +2261,8 @@
         <div class="panel" tabindex="-1" autofocus>
           <header>
             <div class="titles">
-              <h2 id="mm-title">Mod Menu</h2>
-              <p class="sub" id="mm-sub">Switch themes and turn mods on or off. No reload needed.</p>
+              <h2 id="mm-title">Mod Menu<span class="mmver">v${VERSION}</span></h2>
+              <p class="sub"><span class="subtext" id="mm-sub">Switch themes and turn mods on or off. No reload needed.</span><span class="hint" role="status"></span></p>
             </div>
             <button type="button" class="close" data-sound="" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </header>
@@ -2312,10 +2323,8 @@
             </div>
           </section>
           <footer>
-            <span class="mmver">Mod Menu v${VERSION}</span>
-            <span class="hint" role="status"></span>
             <div class="tools">
-              <button type="button" class="btn checkbtn" data-sound="ui_toggletab" hidden>Check for updates</button>
+              <button type="button" class="btn checkbtn" data-sound="ui_toggletab" title="Check for updates" hidden>Updates</button>
               <button type="button" class="btn iconbtn" title="Read each mod's icon from its script's code again" hidden>Reset icons</button>
               <button type="button" class="btn exportbtn" title="Save all your mods in one file someone else can import" hidden>Export</button>
               <button type="button" class="btn addbtn" data-sound="ui_toggletab" aria-expanded="false">Add script</button>

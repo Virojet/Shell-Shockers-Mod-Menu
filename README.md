@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.11.0-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.11.1-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -60,7 +60,7 @@ The script turns on right away. A script with "theme" in its name goes in the **
 > [!IMPORTANT]
 > If Tampermonkey also runs the script, turn it off in Tampermonkey. Otherwise it runs twice, and the menu can't switch off the Tampermonkey copy.
 
-- **To update** a script you added from a link, press **Check for updates** in the footer. A card gets an **Update** button when the link has a newer version. Nothing is checked until you press it. You can also add the new version by hand: a script with the same name and namespace replaces the old one and keeps its saved settings.
+- **To update** a script you added from a link, press **Updates** at the bottom of the menu. A card gets an **Update** button when the link has a newer version. Nothing is checked until you press it. You can also add the new version by hand: a script with the same name and namespace replaces the old one and keeps its saved settings.
 - **To remove** one, click **Remove** on its card, then **Remove it?** to confirm. This deletes its code and everything it saved.
 
 ### Edit or copy a script
@@ -220,10 +220,13 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 - Icons come from the menu or your installed scripts. No remote images are requested when you open the menu. **Reset icons**, only when you press it, downloads each mod Tampermonkey runs from the link it installs from (GitHub) to read the embedded `@icon64` or `@icon` in its header; a hosted icon is never requested.
 
 - **Install count:** the first time it runs, one anonymous hit goes to a public counter ([Abacus](https://abacus.jasoncameron.dev)) so the installs badge above stays current. No settings, scripts, names or IDs. It's sent once per browser; the `ssmm-install-counted` key in site storage remembers it.
-- **Scripts you add** are downloaded from the link you give, and **Check for updates** looks at that same link, only when you press it. They are kept in your browser.
+- **Scripts you add** are downloaded from the link you give, and **Updates** looks at that same link, only when you press it. They are kept in your browser.
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.11.1 — 2026-12-13
+- **Roomier, one-row footer:** the buttons share one row with more space around them, and never wrap (on a phone the row scrolls sideways). The version moved next to the title, and messages show under the title. **Check for updates** is now called **Updates**.
 
 ### 1.11.0 — 2026-12-13
 - **Reset icons** at the bottom of the menu reads each mod's icon from its script's code again, so a mod that changed its icon shows the new one. Added scripts use their saved code; mods Tampermonkey runs are downloaded from their install link, only when you press it. A mod whose code has no embedded icon goes back to the menu's artwork or its initials.

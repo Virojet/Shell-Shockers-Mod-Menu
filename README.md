@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.9.3-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.10.0-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -33,6 +33,8 @@ Tampermonkey updates it by itself from this page when a new version is out.
 - click the **puzzle piece** button next to the settings gear on the home screen.
 
 To pick a different key, open the menu and click **Hotkey** at the bottom, then press the new key. Esc cancels. Keys the game already uses (like W or R) are refused, so the menu never steals a control.
+
+Each card shows its mod or theme icon. If the menu has no local picture for a script, it shows the initials instead.
 
 ## Put your mods in order
 
@@ -188,6 +190,7 @@ Optional fields:
 | Field | Meaning |
 |---|---|
 | `version` | Shown next to the name. |
+| `icon` | A base64 image data URL up to 128 KiB. Added scripts can supply `@icon64` or `@icon` in the header. Hosted URLs are skipped. |
 | `defaultOn: false` | Starts off the first time it's seen. |
 | `active: false` | Your mod isn't applied yet, so the menu calls `enable()` if it should be on. |
 | `openSettings()` | Adds a **Settings** button to the card. Return `false` if your settings can't open right now. |
@@ -214,11 +217,16 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 
 ## Privacy
 
+- Icons come from the menu or your installed scripts. No remote images are requested when you open the menu.
+
 - **Install count:** the first time it runs, one anonymous hit goes to a public counter ([Abacus](https://abacus.jasoncameron.dev)) so the installs badge above stays current. No settings, scripts, names or IDs. It's sent once per browser; the `ssmm-install-counted` key in site storage remembers it.
 - **Scripts you add** are downloaded from the link you give, and **Check for updates** looks at that same link, only when you press it. They are kept in your browser.
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.10.0 — 2026-12-13
+- Mod and theme cards now show their icons. The menu includes artwork for ten mods and themes, reads embedded icons from added scripts and uses initials for missing pictures. Opening the menu makes no icon requests.
 
 ### 1.9.3 — 2026-12-13
 - **Icon:** a Mod Menu icon (an orange puzzle piece between MOD and MENU), shown on Greasy Fork and in your script manager. Nothing else changed.

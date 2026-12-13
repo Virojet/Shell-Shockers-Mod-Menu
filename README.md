@@ -8,7 +8,7 @@
 
 [![Install Mod Menu](https://img.shields.io/badge/Install_Mod_Menu-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Mod-Menu/main/Shell-Shockers-Mod-Menu.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.10.2-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
+[![Version](https://img.shields.io/badge/version-1.11.0-0E7697?style=flat-square)](./Shell-Shockers-Mod-Menu.user.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-mod-menu%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -34,7 +34,7 @@ Tampermonkey updates it by itself from this page when a new version is out.
 
 To pick a different key, open the menu and click **Hotkey** at the bottom, then press the new key. Esc cancels. Keys the game already uses (like W or R) are refused, so the menu never steals a control.
 
-Installed mods and themes show their icons. If the menu has no local picture for a script, it shows the initials instead.
+Installed mods and themes show their icons. If the menu has no local picture for a script, it shows the initials instead. If a mod changed its icon, press **Reset icons** at the bottom: the menu reads each mod's icon from its script's code again.
 
 ## Put your mods in order
 
@@ -217,13 +217,16 @@ After each change the menu fires `ssmodmenu:change` on `window`, with `{ id, ena
 
 ## Privacy
 
-- Icons come from the menu or your installed scripts. No remote images are requested when you open the menu.
+- Icons come from the menu or your installed scripts. No remote images are requested when you open the menu. **Reset icons**, only when you press it, downloads each mod Tampermonkey runs from the link it installs from (GitHub) to read the embedded `@icon64` or `@icon` in its header; a hosted icon is never requested.
 
 - **Install count:** the first time it runs, one anonymous hit goes to a public counter ([Abacus](https://abacus.jasoncameron.dev)) so the installs badge above stays current. No settings, scripts, names or IDs. It's sent once per browser; the `ssmm-install-counted` key in site storage remembers it.
 - **Scripts you add** are downloaded from the link you give, and **Check for updates** looks at that same link, only when you press it. They are kept in your browser.
 - **Export** saves its file on your computer and sends nothing anywhere. Importing a file downloads nothing either, except a `@require` or `@resource` file it doesn't include; **Install** only opens the link it shows.
 
 ## Changelog
+
+### 1.11.0 — 2026-12-13
+- **Reset icons** at the bottom of the menu reads each mod's icon from its script's code again, so a mod that changed its icon shows the new one. Added scripts use their saved code; mods Tampermonkey runs are downloaded from their install link, only when you press it. A mod whose code has no embedded icon goes back to the menu's artwork or its initials.
 
 ### 1.10.2 — 2026-12-13
 - **New icon:** an orange puzzle piece on sky blue, without text. Nothing else changed.

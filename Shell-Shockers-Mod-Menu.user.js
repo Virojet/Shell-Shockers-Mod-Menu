@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shell Shockers Mod Menu
 // @namespace    https://github.com/Virojet
-// @version      1.10.2
+// @version      1.11.0
 // @description  One menu for your Shell Shockers mods. Add any userscript, switch themes and turn mods on or off without reloading.
 // @author       Virojet
 // @icon         data:image/png;base64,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
@@ -126,7 +126,7 @@
   "use strict";
   if (window.ssModMenu) return;
 
-  const VERSION = "1.10.2";
+  const VERSION = "1.11.0";
   // Saved before anything can wrap it: the menu's own record of page changes uses it.
   const NativeMO = window.MutationObserver;
   const STORE = "ssmm.v1";
@@ -2234,8 +2234,8 @@
   let host, shadow, dialog, panel, listEl, themeGroup, modGroup, themeBox, modBox, countEl, emptyEl, keyBtn, keyCap, hintEl, toastEl, probe;
   let addView, addBtn, checkBtn, codeBox, addMsg, goBtn, pickBtn, launcher, toastTimer = 0, closing = 0, listening = false;
   let editView, editTitle, editIntro, editBox, editMsg, saveBtn, discardBtn, editing = "", draft = null, discarding = 0;
-  let packView, packIntro, packList, packMsg, packGo, packCancel, exportBtn, pack = null;
-  let adding = false, busy = false, checking = false, removing = null, inputs = 0, dragDepth = 0, drag = null, dropped = false;
+  let packView, packIntro, packList, packMsg, packGo, packCancel, exportBtn, iconBtn, pack = null;
+  let adding = false, busy = false, checking = false, iconing = false, removing = null, inputs = 0, dragDepth = 0, drag = null, dropped = false;
   const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const calm = () => !!motion?.matches;
 
@@ -2316,6 +2316,7 @@
             <span class="hint" role="status"></span>
             <div class="tools">
               <button type="button" class="btn checkbtn" data-sound="ui_toggletab" hidden>Check for updates</button>
+              <button type="button" class="btn iconbtn" title="Read each mod's icon from its script's code again" hidden>Reset icons</button>
               <button type="button" class="btn exportbtn" title="Save all your mods in one file someone else can import" hidden>Export</button>
               <button type="button" class="btn addbtn" data-sound="ui_toggletab" aria-expanded="false">Add script</button>
               <button type="button" class="btn key" title="Change the key that opens this menu">Hotkey <kbd></kbd></button>
@@ -2364,6 +2365,7 @@
     packGo = pq(".go");
     packCancel = pq(".cancel");
     exportBtn = q(".exportbtn");
+    iconBtn = q(".iconbtn");
 
     // Keys pressed inside the open menu stay out of the game. Once it closes, they reach the game,
     // even while the browser hasn't moved focus out of the menu yet.
@@ -2471,6 +2473,7 @@
     addBtn.addEventListener("click", () => showAdd(!adding));
     checkBtn.addEventListener("click", checkUpdates);
     exportBtn.addEventListener("click", exportMods);
+    iconBtn.addEventListener("click", resetIcons);
     packGo.addEventListener("click", importPack);
     packCancel.addEventListener("click", () => showPack(null));
     packList.addEventListener("click", e => {
@@ -2573,7 +2576,13 @@
   // Never request a third-party URL on menu open. Render embedded artwork only as an image.
   const localIcon = value => typeof value === "string" && value.length <= 131072 &&
     /^data:image\/(?:png|gif|jpeg|webp|avif|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value) ? value : "";
-  const iconCache = new WeakMap();
+  let iconCache = new WeakMap();
+  // Icons Reset icons read from the code of the mods Tampermonkey runs, by mod ID. They replace the artwork above.
+  const savedIcon = id => {
+    const all = state.icons;
+    return all && typeof all === "object" && Object.hasOwn(all, id) ? localIcon(all[id]) : "";
+  };
+  const artOf = id => savedIcon(id) || (Object.hasOwn(ICONS, id) ? ICONS[id] : "");
   function scriptIcon(s) {
     if (!s) return "";
     if (iconCache.has(s)) return iconCache.get(s);
@@ -2594,15 +2603,17 @@
       try {
         const supplied = localIcon(d?.icon);
         if (supplied) return supplied;
-        if (Object.hasOwn(ICONS, d?.id)) return ICONS[d.id];
+        const art = typeof d?.id === "string" ? artOf(d.id) : "";
+        if (art) return art;
       } catch { /* optional fields from external mods */ }
     }
-    if (Object.hasOwn(ICONS, m.id)) return ICONS[m.id];
+    const art = artOf(m.id);
+    if (art) return art;
     // An added script may be off and have a generated ID instead of its registration ID.
     if (m.script) {
       const name = sameName(m.name);
       const id = Object.keys(ICONS).find(k => sameName(k) === name);
-      if (id) return ICONS[id];
+      if (id) return artOf(id);
     }
     return "";
   }
@@ -2727,6 +2738,7 @@
     const had = focusKey(shadow.activeElement), seen = new Set();
     checkBtn.hidden = !scripts.some(x => x.from);
     exportBtn.hidden = !scripts.length && ![...mods.values()].some(m => !m.script && linkOf(m));
+    iconBtn.hidden = !mods.size;
     // A theme that is also added to the menu shows once, on the added copy's card.
     const all = [...mods.values()], themes = all.filter(m => m.group === "theme" && !carrierOf(m)), others = all.filter(m => m.group !== "theme");
     const chosen = cardOf(activeTheme())?.id || "none";
@@ -3144,6 +3156,42 @@
     const n = updates.size;
     say(n ? `${n} update${n > 1 ? "s" : ""} found.` : failed ? `Couldn't check ${failed} of ${todo.length}.` : "Everything is up to date.", !n && failed > 0);
     sound(n ? "ui_playconfirm" : "ui_click");
+    render();
+  }
+  // Reset icons: only when pressed. Each added script's icon is read again from its saved code, and each mod
+  // Tampermonkey runs is downloaded from the link it installs from, so its card shows the @icon64 or @icon its code has
+  // now. Only embedded images are kept; a hosted @icon is never requested. A mod whose code has none goes back to the
+  // menu's own artwork, or its initials.
+  async function resetIcons() {
+    if (iconing) return;
+    iconing = true;
+    iconBtn.disabled = true;
+    say("Reading icons…");
+    iconCache = new WeakMap();
+    const saved = state.icons && typeof state.icons === "object" && !Array.isArray(state.icons) ? { ...state.icons } : {};
+    const todo = [...mods.values()].filter(m => !m.script && linkOf(m));
+    let failed = 0, next = 0;
+    await Promise.all(Array.from({ length: Math.min(4, todo.length) }, async () => {
+      while (next < todo.length) {
+        const m = todo[next++];
+        try {
+          const { meta } = parseMeta(await download(linkOf(m)));
+          const icon = localIcon(meta.icon64) || localIcon(meta.icon);
+          if (icon) saved[m.id] = icon;
+          else delete saved[m.id];
+        } catch { failed++; }
+      }
+    }));
+    // Ones that aren't here any more don't keep an icon.
+    for (const id of Object.keys(saved)) if (!mods.has(id) || !localIcon(saved[id])) delete saved[id];
+    if (Object.keys(saved).length) state.icons = saved;
+    else delete state.icons;
+    save();
+    for (const k of cardEls.values()) delete k.sig.icon;
+    iconing = false;
+    iconBtn.disabled = false;
+    say(failed ? `Couldn't read ${failed} of ${todo.length} mods' icons.` : "Icons reset from each script's code.", failed > 0);
+    sound(failed ? "ui_reset" : "ui_playconfirm");
     render();
   }
   async function updateClicked(m) {
